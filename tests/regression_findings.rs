@@ -8,7 +8,8 @@
 // finding shrinks the sorted tuple list and fails `assert_eq!`.
 //
 // Guards:
-//   * Stage 2   — alias-based ignore still suppresses (and only the aliased one).
+//   * Stage 2   — alias-based ignore still suppresses (and only the aliased one);
+//                 the suppressed finding stays in the report, marked suppressed.
 //   * Stage 3.1 — OSV `affected.versions`-only advisory still matches (==v range).
 //   * Stage 3.2 — PyPI multi-branch fix: every fixed version yields a range, so a
 //                 version between two fix branches stays affected.
@@ -186,13 +187,14 @@ fn false_negative_fixes_still_produce_every_finding() {
         .find_vulnerabilities(&dependencies)
         .expect("matching succeeds");
 
-    let mut findings: Vec<(String, String, Severity)> = matches
+    let mut findings: Vec<(String, String, Severity, bool)> = matches
         .iter()
         .map(|m| {
             (
                 m.package_name.to_string(),
                 m.vulnerability.id.clone(),
                 m.vulnerability.severity,
+                m.suppressed.is_some(),
             )
         })
         .collect();
@@ -203,23 +205,33 @@ fn false_negative_fixes_still_produce_every_finding() {
         vec![
             (
                 "aliased-pkg".to_string(),
+                "GHSA-ignored".to_string(),
+                Severity::High,
+                true
+            ),
+            (
+                "aliased-pkg".to_string(),
                 "GHSA-kept".to_string(),
-                Severity::High
+                Severity::High,
+                false
             ),
             (
                 "osv-versions-pkg".to_string(),
                 "OSV-VERSIONS".to_string(),
-                Severity::Medium
+                Severity::Medium,
+                false
             ),
             (
                 "pypi-multibranch-pkg".to_string(),
                 "PYPI-MULTI".to_string(),
-                Severity::Critical
+                Severity::Critical,
+                false
             ),
             (
                 "pypi-wildcard-pkg".to_string(),
                 "PYPI-WILD".to_string(),
-                Severity::Low
+                Severity::Low,
+                false
             ),
         ],
     );

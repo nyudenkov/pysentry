@@ -1585,6 +1585,84 @@ mod tests {
         assert!(fail, "the non-suppressed high still fails at fail_on=high");
     }
 
+    // `[ignore]` IDs from a config file reach the matcher and mark findings suppressed:
+    // reported, never dropped, and excluded from the exit condition.
+    #[test]
+    fn test_config_id_ignores_suppress_without_dropping() {
+        use crate::dependency::scanner::{DependencySource, ScannedDependency};
+        use crate::vulnerability::database::VersionRange;
+        use crate::vulnerability::database::{Vulnerability, VulnerabilityDatabase};
+        use crate::vulnerability::matcher::VulnerabilityMatcher;
+        use clap::Parser;
+
+        let dir = tempfile::tempdir().unwrap();
+        let config_path = dir.path().join(".pysentry.toml");
+        std::fs::write(
+            &config_path,
+            "version = 1\n[ignore]\nids = [\"CVE-2024-0001\"]\nwhile_no_fix = [\"GHSA-nofix\"]\n",
+        )
+        .unwrap();
+        let config = crate::ConfigLoader::load_from_file(&config_path)
+            .unwrap()
+            .config;
+        let args = crate::cli::AuditArgs::try_parse_from(["pysentry", "."])
+            .unwrap()
+            .merge_with_config(&config);
+
+        let advisory = |id: &str, alias: Option<&str>| {
+            let mut v = Vulnerability::with_level(Severity::Critical);
+            v.id = id.to_string();
+            v.aliases = alias.into_iter().map(str::to_string).collect();
+            v.affected_versions = vec![VersionRange {
+                min: None,
+                max: Some(crate::types::Version::from_str("2.0.0").unwrap()),
+                constraint: "<2.0.0".to_string(),
+                max_inclusive: false,
+            }];
+            v
+        };
+        let database = VulnerabilityDatabase {
+            advisories: vec![
+                advisory("GHSA-by-alias", Some("CVE-2024-0001")),
+                advisory("GHSA-nofix", None),
+            ],
+            package_index: std::collections::HashMap::from([(
+                PackageName::new("test-pkg"),
+                vec![0, 1],
+            )]),
+        };
+        let dependencies = vec![ScannedDependency {
+            name: PackageName::new("test-pkg"),
+            version: crate::types::Version::from_str("1.0.0").unwrap(),
+            is_direct: true,
+            source: DependencySource::Registry,
+            path: None,
+            source_file: None,
+        }];
+
+        let matches = VulnerabilityMatcher::new(database, build_matcher_config(&args))
+            .find_vulnerabilities(&dependencies)
+            .unwrap();
+
+        let reasons: Vec<_> = matches.iter().map(|m| m.suppressed).collect();
+        assert_eq!(
+            reasons,
+            vec![
+                Some(SuppressionReason::IgnoredId),
+                Some(SuppressionReason::IgnoredWhileNoFix)
+            ],
+            "ID-ignored findings stay in the report, marked suppressed"
+        );
+        let fail = evaluate_fail_condition(
+            &matches,
+            &crate::SeverityLevel::Low,
+            &no_groups(),
+            &no_main(),
+            true,
+        );
+        assert!(!fail, "suppressed criticals never trip the exit condition");
+    }
+
     // The matcher threshold stays Low regardless of policy — policy touches the exit
     // condition only, never what reaches the report (the fail_on invariant).
     #[test]

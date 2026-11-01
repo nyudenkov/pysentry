@@ -973,7 +973,7 @@ impl SarifGenerator {
             }
 
             // Policy-suppressed findings stay in the report but are marked suppressed.
-            // The suppression source (a config file) is external to the scanned artifact.
+            // The suppression source (a config file or CLI flag) is external to the scanned artifact.
             if let Some(reason) = m.suppressed {
                 result.suppressions = Some(vec![SarifSuppression::builder()
                     .kind(json!("external"))

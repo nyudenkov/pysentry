@@ -150,11 +150,11 @@ pub struct AuditArgs {
     #[arg(long, value_enum, default_value = "medium")]
     pub fail_on: SeverityLevel,
 
-    /// Vulnerability IDs to ignore (can be specified multiple times)
+    /// Vulnerability IDs to ignore: still reported (tagged as suppressed), excluded from the exit code (can be specified multiple times)
     #[arg(long = "ignore", value_name = "ID")]
     pub ignore_ids: Vec<String>,
 
-    /// Vulnerability IDs to ignore only while no fix is available (can be specified multiple times)
+    /// Vulnerability IDs to ignore only while no fix is available: still reported (tagged as suppressed), excluded from the exit code (can be specified multiple times)
     #[arg(long = "ignore-while-no-fix", value_name = "ID")]
     pub ignore_while_no_fix: Vec<String>,
 
