@@ -90,12 +90,10 @@ jobs:
             REPO: ${{ github.repository }}
             PR NUMBER: ${{ github.event.issue.number }}
 
-            Please review this pull request and provide feedback on:
-            - Code quality and best practices
-            - Potential bugs or issues
-            - Performance considerations
-            - Security concerns
-            - Test coverage
+            Review this pull request. Report bugs, panics, security issues,
+            performance regressions, and missing tests, each with `file:line`,
+            plus the triggering input for bugs. Formatting and lint belong to
+            the `just done` gate in CLAUDE.md, so leave them out.
             - Cross-File Invariants: for every row of the table in CLAUDE.md
               ("Cross-File Invariants"), check whether this diff touches the
               left-column trigger and, if so, confirm the required middle-column
@@ -104,7 +102,7 @@ jobs:
               new user-facing option wired through BOTH cli.rs and merge.rs).
               Flag any row that fired without its follow-up.
 
-            Use the repository's CLAUDE.md for guidance on style and conventions. Be constructive and helpful in your feedback.
+            Use the repository's CLAUDE.md for guidance on style and conventions.
 
             Use `gh pr comment` with your Bash tool to leave your review as a comment on the PR.
 
