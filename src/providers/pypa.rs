@@ -371,7 +371,10 @@ impl PypaSource {
             let mut file = archive
                 .by_index(i)
                 .map_err(|e| AuditError::Cache(anyhow::Error::from(e)))?;
-            let filename = file.name().to_string();
+            let filename = file
+                .name()
+                .map_err(|e| AuditError::Cache(anyhow::Error::from(e)))?
+                .to_string();
 
             // Skip directories and non-YAML files
             if file.is_dir()
