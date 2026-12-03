@@ -296,7 +296,10 @@ impl PypaSource {
         // PackageName keys serialized into this payload changed. An old -v2 payload read by
         // a -v3 binary would miss dotted packages (e.g. zope.interface) — a silent false
         // negative — so the payload needs its own file.
-        self.cache.database_entry("pypa-v3")
+        // -v4: non-PEP 440 range bounds (`2.10.0-NA`) are now parsed instead of dropped
+        // (issue #180). The payload stores the parsed ranges, so a -v3 file would keep
+        // the open-ended ranges and their false positives until it expires.
+        self.cache.database_entry("pypa-v4")
     }
 
     /// Download and parse `PyPA` advisory database, returning a pre-built VulnerabilityDatabase.
@@ -586,7 +589,7 @@ impl PypaSource {
             }
 
             if let Some(fixed) = &event.fixed {
-                if let Ok(version) = Version::from_str(fixed) {
+                if let Some(version) = super::parse_upper_bound(fixed) {
                     max_version = Some(version);
                     has_fixed = true;
                 }
@@ -594,8 +597,10 @@ impl PypaSource {
 
             if let Some(last) = &event.last_affected {
                 if !has_fixed {
-                    if let Ok(version) = Version::from_str(last) {
-                        max_version = Some(version);
+                    if let Some(version) = super::parse_upper_bound(last) {
+                        // A range may list several `last_affected` events; the highest
+                        // one is the ceiling.
+                        max_version = max_version.max(Some(version));
                     }
                 }
             }
@@ -649,6 +654,8 @@ impl PypaSource {
             for range in &affected.ranges {
                 for event in &range.events {
                     if let Some(fixed) = &event.fixed {
+                        // Strict on purpose: this walks GIT ranges too, and a lenient
+                        // parse turns a commit hash into a version to upgrade to.
                         if let Ok(version) = Version::from_str(fixed) {
                             fixed_versions.push(version);
                         }
@@ -986,5 +993,83 @@ withdrawn: "2023-11-08T00:54:24Z"
         assert!(version_range.constraint.contains("<="));
         assert!(version_range.contains(&Version::from_str("1.8.0").unwrap()));
         assert!(!version_range.contains(&Version::from_str("1.8.1").unwrap()));
+    }
+
+    fn range_with_last_affected(last_affected: &[&str]) -> PypaRange {
+        let mut events = vec![PypaEvent {
+            introduced: Some("0".to_string()),
+            fixed: None,
+            last_affected: None,
+            limit: None,
+        }];
+        events.extend(last_affected.iter().map(|raw| PypaEvent {
+            introduced: None,
+            fixed: None,
+            last_affected: Some((*raw).to_string()),
+            limit: None,
+        }));
+        PypaRange {
+            range_type: "ECOSYSTEM".to_string(),
+            repo: None,
+            events,
+            database_specific: None,
+        }
+    }
+
+    #[test]
+    fn test_non_pep440_last_affected_still_bounds_the_range() {
+        // Issue #180: PYSEC-2024-266 carries `last_affected: 2.10.0-NA`. Dropping the
+        // bound left the range open-ended and flagged apache-airflow 3.4.0.
+        let version_range = PypaSource::parse_pypa_range(&range_with_last_affected(&["2.10.0-NA"]));
+
+        assert!(version_range.contains(&Version::from_str("2.10.0").unwrap()));
+        assert!(!version_range.contains(&Version::from_str("2.10.1").unwrap()));
+        assert!(!version_range.contains(&Version::from_str("3.4.0").unwrap()));
+    }
+
+    #[test]
+    fn test_highest_last_affected_is_the_ceiling() {
+        // PYSEC-2024-264 lists the release and its pre-releases as separate events.
+        let version_range = PypaSource::parse_pypa_range(&range_with_last_affected(&[
+            "2.9.0-NA",
+            "2.9.0-beta1",
+            "2.9.0-rc3",
+        ]));
+
+        assert!(version_range.contains(&Version::from_str("2.9.0").unwrap()));
+        assert!(!version_range.contains(&Version::from_str("2.9.1").unwrap()));
+    }
+
+    #[test]
+    fn test_git_commit_hash_is_not_a_fixed_version() {
+        // GIT ranges carry commit hashes. One that starts with digits must not become
+        // a fix suggestion ("upgrade to 29943546343").
+        let yaml = r#"
+id: TEST-GIT
+details: Test
+affected:
+- package:
+    ecosystem: PyPI
+    name: example
+  ranges:
+  - type: GIT
+    repo: https://example.com/example.git
+    events:
+    - introduced: "0"
+    - fixed: 29943546343c92334e8518695a11fc0e2ceea68b
+  - type: ECOSYSTEM
+    events:
+    - introduced: "0"
+    - fixed: "1.2.3"
+references: []
+"#;
+        let advisory = PypaSource::parse_advisory(yaml).unwrap();
+        let fixed_versions = PypaSource::extract_fixed_versions(
+            &advisory,
+            &PackageName::from_str("example").unwrap(),
+        )
+        .unwrap();
+
+        assert_eq!(fixed_versions, vec![Version::from_str("1.2.3").unwrap()]);
     }
 }

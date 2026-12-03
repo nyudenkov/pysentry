@@ -215,8 +215,10 @@ impl OsvSource {
         // -v2: v0.4.7 started converting OSV affected.versions into exact ranges. Old
         // cache files deserialize successfully but lack those ranges, preserving the
         // false negative this release fixes.
+        // -v3: non-PEP 440 range bounds are now parsed instead of dropped (issue #180);
+        // a -v2 file would keep the open-ended ranges.
         self.cache
-            .database_entry(&format!("osv-v2-{package_hash:x}"))
+            .database_entry(&format!("osv-v3-{package_hash:x}"))
     }
 
     /// Convert OSV advisory to internal vulnerability format for a specific package
@@ -338,15 +340,17 @@ impl OsvSource {
                     }
                 }
                 if let Some(fix) = &event.fixed {
-                    if let Ok(version) = Version::from_str(fix) {
+                    if let Some(version) = super::parse_upper_bound(fix) {
                         max_version = Some(version);
                         has_fixed = true;
                     }
                 }
                 if let Some(last) = &event.last_affected {
                     if !has_fixed {
-                        if let Ok(version) = Version::from_str(last) {
-                            max_version = Some(version);
+                        if let Some(version) = super::parse_upper_bound(last) {
+                            // A range may list several `last_affected` events; the
+                            // highest one is the ceiling.
+                            max_version = max_version.max(Some(version));
                         }
                     }
                 }
@@ -404,6 +408,8 @@ impl OsvSource {
         for range in &affected.ranges {
             for event in &range.events {
                 if let Some(fixed) = &event.fixed {
+                    // Strict on purpose: this walks GIT ranges too, and a lenient
+                    // parse turns a commit hash into a version to upgrade to.
                     if let Ok(version) = Version::from_str(fixed) {
                         fixed_versions.push(version);
                     }
@@ -1604,6 +1610,90 @@ mod tests {
         assert!(ranges[0].contains(&Version::from_str("1.5.0").unwrap()));
         // Version above upper bound should not
         assert!(!ranges[0].contains(&Version::from_str("1.5.1").unwrap()));
+    }
+
+    #[test]
+    fn test_non_pep440_last_affected_still_bounds_the_range() {
+        // Issue #180: `last_affected: 2.10.0-NA` must not leave the range open-ended.
+        let affected = OsvAffected {
+            package: OsvPackage {
+                ecosystem: "PyPI".to_string(),
+                name: "apache-airflow".to_string(),
+                purl: None,
+            },
+            ranges: vec![OsvRange {
+                range_type: "ECOSYSTEM".to_string(),
+                repo: None,
+                events: vec![
+                    OsvEvent {
+                        introduced: Some("0".to_string()),
+                        fixed: None,
+                        last_affected: None,
+                        limit: None,
+                    },
+                    OsvEvent {
+                        introduced: None,
+                        fixed: None,
+                        last_affected: Some("2.10.0-NA".to_string()),
+                        limit: None,
+                    },
+                ],
+                database_specific: None,
+            }],
+            versions: None,
+            database_specific: None,
+            ecosystem_specific: None,
+        };
+
+        let ranges = OsvSource::extract_osv_ranges(&affected);
+        assert_eq!(ranges.len(), 1);
+        assert!(ranges[0].contains(&Version::from_str("2.10.0").unwrap()));
+        assert!(!ranges[0].contains(&Version::from_str("2.10.1").unwrap()));
+        assert!(!ranges[0].contains(&Version::from_str("3.4.0").unwrap()));
+    }
+
+    #[test]
+    fn test_git_commit_hash_is_not_a_fixed_version() {
+        // GIT ranges carry commit hashes. One that starts with digits must not become
+        // a fix suggestion ("upgrade to 29943546343").
+        let range = |range_type: &str, fixed: &str| OsvRange {
+            range_type: range_type.to_string(),
+            repo: None,
+            events: vec![
+                OsvEvent {
+                    introduced: Some("0".to_string()),
+                    fixed: None,
+                    last_affected: None,
+                    limit: None,
+                },
+                OsvEvent {
+                    introduced: None,
+                    fixed: Some(fixed.to_string()),
+                    last_affected: None,
+                    limit: None,
+                },
+            ],
+            database_specific: None,
+        };
+        let affected = OsvAffected {
+            package: OsvPackage {
+                ecosystem: "PyPI".to_string(),
+                name: "example".to_string(),
+                purl: None,
+            },
+            ranges: vec![
+                range("GIT", "29943546343c92334e8518695a11fc0e2ceea68b"),
+                range("ECOSYSTEM", "1.2.3"),
+            ],
+            versions: None,
+            database_specific: None,
+            ecosystem_specific: None,
+        };
+
+        assert_eq!(
+            OsvSource::extract_fixed_versions(&affected),
+            vec![Version::from_str("1.2.3").unwrap()]
+        );
     }
 
     #[test]

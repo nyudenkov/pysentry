@@ -2,7 +2,9 @@
 
 use async_trait::async_trait;
 use std::fmt;
+use std::str::FromStr;
 
+use crate::types::Version;
 use crate::{Result, VulnerabilityDatabase};
 
 pub(crate) use self::osv::OsvSource;
@@ -98,6 +100,42 @@ fn extract_best_cvss_score<'a>(
     }
 
     best_score.map(|score| (score, best_version))
+}
+
+/// Parse the upper bound (`fixed` or `last_affected`) of an ECOSYSTEM/SEMVER range.
+///
+/// Advisory feeds carry bounds that are not PEP 440, such as `2.10.0-NA` or
+/// `2.6.0-cu124`. Dropping such a bound leaves the range open-ended, so every
+/// version of the package gets flagged (issue #180). Fall back to the leading
+/// numeric release instead. `None` means not even that could be read, and the
+/// caller keeps the range open.
+///
+/// For range bounds only. Never feed it GIT ranges or use it for fix suggestions:
+/// the leading digits of a commit hash pass as a version.
+// ponytail: the fallback can put the ceiling too low when the dropped suffix marked
+// something newer than the bare release (`9.3.1-2.1` becomes `9.3.1`, so `9.3.1.post2`
+// is missed). Closing that needs release-segment matching in `VersionRange`, which
+// changes the cached payload. Do it when such a miss is reported.
+fn parse_upper_bound(raw: &str) -> Option<Version> {
+    if let Ok(version) = Version::from_str(raw) {
+        return Some(version);
+    }
+
+    let release_end = raw
+        .find(|character: char| !character.is_ascii_digit() && character != '.')
+        .unwrap_or(raw.len());
+    let release = raw.get(..release_end).unwrap_or_default();
+
+    match Version::from_str(release.trim_end_matches('.')) {
+        Ok(version) => {
+            tracing::debug!("Advisory bound '{raw}' is not PEP 440, using '{version}'");
+            Some(version)
+        }
+        Err(_) => {
+            tracing::warn!("Advisory bound '{raw}' is not a version, range left unbounded");
+            None
+        }
+    }
 }
 
 /// Trait for vulnerability data sources
@@ -244,6 +282,23 @@ mod tests {
         let (score, version) = result.unwrap();
         assert!(score >= 9.0);
         assert_eq!(version, 3);
+    }
+
+    #[test]
+    fn test_parse_upper_bound() {
+        let parsed = |raw: &str| parse_upper_bound(raw).map(|version| version.to_string());
+
+        // Valid PEP 440 stays exact, pre-releases included.
+        assert_eq!(parsed("2.10.0").as_deref(), Some("2.10.0"));
+        assert_eq!(parsed("2.9.0-beta1").as_deref(), Some("2.9.0b1"));
+        // Values found in the PyPA advisory database (issue #180).
+        assert_eq!(parsed("2.10.0-NA").as_deref(), Some("2.10.0"));
+        assert_eq!(parsed("2.6.0-cu124").as_deref(), Some("2.6.0"));
+        assert_eq!(parsed("0.2.0-alpha\\\\.33").as_deref(), Some("0.2.0"));
+        assert_eq!(parsed("2024-09-25").as_deref(), Some("2024"));
+        // Nothing numeric to anchor on: the caller keeps the range open.
+        assert_eq!(parsed("not-a-version"), None);
+        assert_eq!(parsed(""), None);
     }
 
     #[test]
