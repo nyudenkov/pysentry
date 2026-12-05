@@ -92,19 +92,16 @@ pub async fn uv_lock_edges(project_dir: &Path) -> HashMap<PackageName, HashSet<P
         return HashMap::new();
     };
 
-    lock.packages
-        .iter()
-        .map(|pkg| {
-            let children = pkg
-                .dependencies
-                .iter()
-                .chain(pkg.optional_dependencies.values().flatten())
-                .chain(pkg.dev_dependencies.values().flatten())
-                .map(|d| PackageName::new(&d.name))
-                .collect();
-            (PackageName::new(&pkg.name), children)
-        })
-        .collect()
+    crate::parsers::reachability::union_edges(lock.packages.iter().map(|pkg| {
+        let children = pkg
+            .dependencies
+            .iter()
+            .chain(pkg.optional_dependencies.values().flatten())
+            .chain(pkg.dev_dependencies.values().flatten())
+            .map(|d| PackageName::new(&d.name))
+            .collect();
+        (PackageName::new(&pkg.name), children)
+    }))
 }
 
 /// UV lock file parser
@@ -225,6 +222,7 @@ impl ProjectParser for UvLockParser {
 
         let mut dependencies = Vec::new();
         let mut seen_packages = HashSet::new();
+        let mut seen_versions = HashSet::new();
         let mut skipped_packages = Vec::new();
 
         // Process all packages and extract both main and optional dependencies
@@ -257,8 +255,10 @@ impl ProjectParser for UvLockParser {
                 }
             };
 
-            // Skip if we've already processed this package (deduplication)
-            if seen_packages.contains(&package_name) {
+            // uv pins several versions of one package when resolution forks on environment
+            // markers, and each of them gets installed somewhere, so only an exact
+            // (name, version) repeat is dropped.
+            if !seen_versions.insert((package_name.clone(), version.clone())) {
                 continue;
             }
             seen_packages.insert(package_name.clone());
@@ -333,10 +333,8 @@ impl ProjectParser for UvLockParser {
             // `optional-dependencies[<extra>]` entries for any extra the project
             // explicitly requested on that package (e.g. `httpx[http2]` in a group
             // declaration activates `httpx`'s `http2` extra, pulling `h2` into reach).
-            let edges: HashMap<PackageName, HashSet<PackageName>> = lock
-                .packages
-                .iter()
-                .map(|pkg| {
+            let edges =
+                crate::parsers::reachability::union_edges(lock.packages.iter().map(|pkg| {
                     let key = PackageName::new(&pkg.name);
                     let mut vals: HashSet<PackageName> = pkg
                         .dependencies
@@ -363,8 +361,7 @@ impl ProjectParser for UvLockParser {
                         }
                     }
                     (key, vals)
-                })
-                .collect();
+                }));
             let reachable = crate::parsers::reachability::reachable_closure(&seeds, &edges);
             dependencies.retain(|d| reachable.contains(&d.name));
         }
@@ -778,6 +775,47 @@ source = { editable = "../other" }
         }
     }
 
+    // uv forks resolution on environment markers and then pins one package at several
+    // versions. Dedup by name alone kept the first and silently dropped the rest.
+    #[tokio::test]
+    async fn test_uv_lock_keeps_every_pinned_version_of_a_package() {
+        let lock_content = r#"
+version = 1
+revision = 2
+requires-python = ">=3.9"
+
+[[package]]
+name = "django"
+version = "4.2.16"
+source = { registry = "https://pypi.org/simple" }
+resolution-markers = ["python_full_version < '3.10'"]
+
+[[package]]
+name = "django"
+version = "5.1.2"
+source = { registry = "https://pypi.org/simple" }
+resolution-markers = ["python_full_version >= '3.10'"]
+
+[[package]]
+name = "Django"
+version = "5.1.2"
+source = { registry = "https://pypi.org/simple" }
+"#;
+
+        let (_temp_dir, project_path) = create_test_lock_file(lock_content).await;
+        let (deps, _) = UvLockParser::new()
+            .parse_dependencies(&project_path, false, true, false)
+            .await
+            .unwrap();
+
+        let versions: Vec<String> = deps.iter().map(|d| d.version.to_string()).collect();
+        assert_eq!(
+            versions,
+            ["4.2.16", "5.1.2"],
+            "both pinned versions are scanned, the exact repeat is dropped"
+        );
+    }
+
     #[tokio::test]
     async fn test_uv_lock_is_direct_with_companion() {
         let lock_content = r#"
@@ -1026,6 +1064,76 @@ dependencies = ["a>=1.0"]
     }
 
     // Lock: a -> b -> c (linear chain). All three are reachable from seed {a}.
+    // Each pinned version of a package has its own dependency list. Under `--group` the
+    // edge map once kept only the last block's list, so a transitive needed by an earlier
+    // version fell out of the reachability closure and was not scanned.
+    #[tokio::test]
+    async fn test_uv_lock_reachability_follows_every_pinned_version() {
+        let lock_content = r#"
+version = 1
+requires-python = ">=3.9"
+
+[[package]]
+name = "django"
+version = "4.2.16"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [{ name = "backports-zoneinfo" }]
+
+[[package]]
+name = "django"
+version = "5.1.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [{ name = "asgiref" }]
+
+[[package]]
+name = "backports-zoneinfo"
+version = "0.2.1"
+source = { registry = "https://pypi.org/simple" }
+
+[[package]]
+name = "asgiref"
+version = "3.8.1"
+source = { registry = "https://pypi.org/simple" }
+"#;
+        let pyproject_content = r#"
+[project]
+name = "myapp"
+dependencies = ["django"]
+"#;
+
+        let (temp_dir, project_path) = create_test_lock_file(lock_content).await;
+        tokio::fs::write(temp_dir.path().join("pyproject.toml"), pyproject_content)
+            .await
+            .unwrap();
+
+        let parser = UvLockParser::new().with_groups(Some(HashSet::from(["dev".to_string()])));
+        let (deps, _) = parser
+            .parse_dependencies(&project_path, false, true, false)
+            .await
+            .unwrap();
+
+        let mut pins: Vec<String> = deps
+            .iter()
+            .map(|d| format!("{}=={}", d.name, d.version))
+            .collect();
+        pins.sort();
+        assert_eq!(
+            pins,
+            [
+                "asgiref==3.8.1",
+                "backports-zoneinfo==0.2.1",
+                "django==4.2.16",
+                "django==5.1.2"
+            ]
+        );
+
+        let edges = uv_lock_edges(&project_path).await;
+        assert_eq!(
+            edges.get(&PackageName::new("django")).map(HashSet::len),
+            Some(2)
+        );
+    }
+
     #[tokio::test]
     async fn test_uv_lock_reachability_includes_transitive() {
         let lock_content = r#"

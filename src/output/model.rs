@@ -203,7 +203,10 @@ impl AuditReport {
 
             for m in &self.matches {
                 *severity_counts.entry(m.vulnerability.severity).or_insert(0) += 1;
-                *package_counts.entry(m.package_name.clone()).or_insert(0) += 1;
+                // Counted per pinned version, the same unit as `total_packages_scanned`.
+                *package_counts
+                    .entry((m.package_name.clone(), m.installed_version.clone()))
+                    .or_insert(0) += 1;
             }
 
             AuditSummary {
@@ -513,6 +516,31 @@ mod tests {
     use super::test_helpers::create_test_report;
 
     #[test]
+    fn test_fixes_are_grouped_per_pinned_version() {
+        use crate::types::{PackageName, Version};
+        use std::str::FromStr;
+
+        // One package pinned at two versions needs two upgrade targets; grouping by name
+        // alone showed only the higher one.
+        let suggestion = |current: &str, suggested: &str| super::FixSuggestion {
+            package_name: PackageName::new("django"),
+            current_version: Version::from_str(current).unwrap(),
+            suggested_version: Version::from_str(suggested).unwrap(),
+            vulnerability_id: "TEST-1".to_string(),
+        };
+        let suggestions = [
+            suggestion("5.1.2", "5.1.13"),
+            suggestion("4.2.16", "4.2.25"),
+        ];
+
+        let groups: Vec<String> = super::group_fixes_by_package(&suggestions)
+            .iter()
+            .map(|((name, current), fixes)| format!("{name} {current} x{}", fixes.len()))
+            .collect();
+        assert_eq!(groups, ["django 4.2.16 x1", "django 5.1.2 x1"]);
+    }
+
+    #[test]
     fn test_audit_summary() {
         let report = create_test_report();
         let summary = report.summary();
@@ -524,13 +552,18 @@ mod tests {
     }
 }
 
+/// Fix suggestions grouped per pinned package version. A lock can pin one package at
+/// several versions, and each of them needs its own upgrade target.
 pub(crate) fn group_fixes_by_package(
     fix_suggestions: &[FixSuggestion],
-) -> BTreeMap<String, Vec<&FixSuggestion>> {
-    let mut package_fixes: BTreeMap<String, Vec<&FixSuggestion>> = BTreeMap::new();
+) -> BTreeMap<(String, crate::types::Version), Vec<&FixSuggestion>> {
+    let mut package_fixes: BTreeMap<_, Vec<&FixSuggestion>> = BTreeMap::new();
     for suggestion in fix_suggestions {
         package_fixes
-            .entry(suggestion.package_name.to_string())
+            .entry((
+                suggestion.package_name.to_string(),
+                suggestion.current_version.clone(),
+            ))
             .or_default()
             .push(suggestion);
     }

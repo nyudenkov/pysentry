@@ -289,10 +289,14 @@ fn select_deps_to_check<'a>(
     dependencies: &'a [ScannedDependency],
     config: &MaintenanceCheckConfig,
 ) -> Vec<&'a ScannedDependency> {
+    // PEP 792 status belongs to the project, not to a release: a package pinned at several
+    // versions is checked and reported once.
+    let mut seen_names = std::collections::HashSet::new();
     dependencies
         .iter()
         .filter(|d| !config.check_direct_only || d.is_direct)
         .filter(|d| matches!(d.source, DependencySource::Registry))
+        .filter(|d| seen_names.insert(&d.name))
         .collect()
 }
 
@@ -394,6 +398,23 @@ mod tests {
             path: None,
             source_file: None,
         }
+    }
+
+    #[test]
+    fn test_select_deps_to_check_checks_a_package_once() {
+        // A lock can pin one package at several versions; the PEP 792 status is per
+        // project, so it is fetched and reported once.
+        let deps = vec![
+            create_test_dependency("django", "4.2.16", true),
+            create_test_dependency("django", "5.1.2", true),
+            create_test_dependency("asgiref", "3.8.1", false),
+        ];
+        let selected = select_deps_to_check(&deps, &MaintenanceCheckConfig::default());
+        let pins: Vec<String> = selected
+            .iter()
+            .map(|d| format!("{}=={}", d.name, d.version))
+            .collect();
+        assert_eq!(pins, ["django==4.2.16", "asgiref==3.8.1"]);
     }
 
     #[test]

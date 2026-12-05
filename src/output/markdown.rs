@@ -272,7 +272,7 @@ pub(crate) fn generate_markdown_report(
 
         let mut builder = Builder::new();
         builder.push_record(["Package", "Fix", "Vulnerabilities"]);
-        for (package, fixes) in &package_fixes {
+        for ((package, _), fixes) in &package_fixes {
             let (fix_str, count_str) = if fixes.len() == 1 {
                 let Some(fix) = fixes.first() else {
                     continue;
