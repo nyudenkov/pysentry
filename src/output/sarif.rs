@@ -7,7 +7,7 @@
 
 use crate::maintenance::{MaintenanceIssue, MaintenanceIssueType};
 use crate::parsers::DependencyStats;
-use crate::types::PackageName;
+use crate::types::{PackageName, Version};
 use crate::vulnerability::database::{Severity, Vulnerability, VulnerabilityMatch};
 use crate::vulnerability::matcher::DatabaseStats;
 use crate::{AuditError, Result};
@@ -48,6 +48,9 @@ struct LocationInfo {
     column: Option<u32>,
     /// Context information (e.g., dependency declaration)
     context: Option<String>,
+    /// Version pinned by this declaration. Only TOML lock blocks set it: a lock
+    /// can pin one package at several versions, a block each
+    version: Option<Version>,
 }
 
 impl SarifGenerator {
@@ -242,6 +245,7 @@ impl SarifGenerator {
                             line: Some(line_num),
                             column: Some(u32::try_from(col + 1).unwrap_or(0)),
                             context: Some(format!("Dependency declaration in {current_section}")),
+                            version: None,
                         });
                 }
             }
@@ -269,13 +273,16 @@ impl SarifGenerator {
         let content = fs_err::read_to_string(&lock_path)
             .map_err(|e| AuditError::Cache(anyhow::Error::from(e)))?;
 
-        let mut locations = HashMap::new();
+        let mut locations: HashMap<PackageName, Vec<LocationInfo>> = HashMap::new();
+        // Package whose block is open and has not shown its `version` line yet
+        let mut awaiting_version: Option<&PackageName> = None;
 
         for (line_idx, line) in content.lines().enumerate() {
             let line_num = u32::try_from(line_idx + 1).unwrap_or(0);
             let trimmed = line.trim();
 
             if let Some(rest) = trimmed.strip_prefix("name = \"") {
+                awaiting_version = None;
                 if let Some(name_end) = rest.find('"') {
                     let Some(package_name_str) = rest.get(..name_end) else {
                         continue;
@@ -285,14 +292,31 @@ impl SarifGenerator {
                         let column = line.find(package_name_str).map(|c| c + 1).unwrap_or(0);
                         locations
                             .entry(package.clone())
-                            .or_insert_with(Vec::new)
+                            .or_default()
                             .push(LocationInfo {
                                 file_path: file_name.to_string(),
                                 line: Some(line_num),
                                 column: Some(u32::try_from(column).unwrap_or(0)),
                                 context: Some("Package declaration in lock file".to_string()),
+                                version: None,
                             });
+                        awaiting_version = Some(package);
                     }
+                }
+            } else if trimmed.starts_with('[') {
+                // A table header ends the block's own keys: a `version` key
+                // below it belongs to a sub-table (e.g. a dependency so named)
+                awaiting_version = None;
+            } else if let Some(rest) = trimmed.strip_prefix("version = \"") {
+                if let Some(location) = awaiting_version
+                    .take()
+                    .and_then(|package| locations.get_mut(package))
+                    .and_then(|package_locations| package_locations.last_mut())
+                {
+                    location.version = rest
+                        .split('"')
+                        .next()
+                        .and_then(|version| version.parse().ok());
                 }
             }
         }
@@ -354,6 +378,7 @@ impl SarifGenerator {
                                         context: Some(
                                             "Package declaration in lock file".to_string(),
                                         ),
+                                        version: None,
                                     });
                             }
                         }
@@ -420,6 +445,7 @@ impl SarifGenerator {
                         line: Some(line_num),
                         column: Some(u32::try_from(column).unwrap_or(0)),
                         context: Some("Requirement declaration".to_string()),
+                        version: None,
                     });
             }
         }
@@ -1024,7 +1050,17 @@ impl SarifGenerator {
                     .location_cache
                     .get(&format!("{file_name}:{package_name}"))
                 {
-                    for loc_info in file_locations {
+                    // A lock can pin the package at several versions: keep this
+                    // version's block. Nothing at this version (manifests and
+                    // Pipfile.lock carry none) keeps every location.
+                    let at_installed_version = |loc_info: &LocationInfo| {
+                        loc_info.version.as_ref() == Some(&m.installed_version)
+                    };
+                    let narrow = file_locations.iter().any(at_installed_version);
+                    for loc_info in file_locations
+                        .iter()
+                        .filter(|loc_info| !narrow || at_installed_version(loc_info))
+                    {
                         locations.push(Self::create_location_from_info(loc_info, m));
                     }
                 }
@@ -1317,6 +1353,7 @@ mod tests {
                 line: Some(10),
                 column: Some(5),
                 context: None,
+                version: None,
             }],
         );
 
@@ -1722,6 +1759,79 @@ test = [
         let jinja2_locations = &locations[&PackageName::from_str("jinja2").unwrap()];
         assert_eq!(jinja2_locations[0].line, Some(2));
         assert_eq!(jinja2_locations[0].file_path, "poetry.lock");
+    }
+
+    #[test]
+    fn test_lock_location_follows_installed_version() {
+        // Regression: a lock can pin one package at several versions (uv forks
+        // on environment markers); each result must point at its own block
+        let temp_dir = TempDir::new().unwrap();
+        std::fs::write(
+            temp_dir.path().join("uv.lock"),
+            concat!(
+                "[[package]]\n",
+                "name = \"django\"\n", // line 2
+                "version = \"4.2.16\"\n",
+                "\n",
+                "[[package]]\n",
+                "name = \"django\"\n", // line 6
+                "version = \"5.1\"\n",
+                "\n",
+                "[[package]]\n",
+                "name = \"django\"\n", // line 10: no version of its own
+                "[package.dependencies]\n",
+                "version = \"4.2.16\"\n", // a dependency called `version`
+            ),
+        )
+        .unwrap();
+
+        // The manifest line carries no version and stays on every result
+        std::fs::write(
+            temp_dir.path().join("pyproject.toml"),
+            "[project]\ndependencies = [\n    \"django\",\n]\n",
+        )
+        .unwrap();
+
+        let mut generator = SarifGenerator::new(temp_dir.path());
+        let match_at = |version: &str| {
+            let mut m = create_test_match();
+            m.package_name = PackageName::from_str("django").unwrap();
+            m.installed_version = Version::from_str(version).unwrap();
+            m.source_file = Some("uv.lock".to_string());
+            m
+        };
+        generator.preprocess_locations(&[match_at("4.2.16"), match_at("5.1.0")]);
+
+        let lines_at = |version: &str| -> Vec<(String, i64)> {
+            generator
+                .create_locations_for_match(&match_at(version))
+                .iter()
+                .map(|location| {
+                    let physical = location.physical_location.as_ref().unwrap();
+                    (
+                        physical
+                            .artifact_location
+                            .as_ref()
+                            .unwrap()
+                            .uri
+                            .clone()
+                            .unwrap(),
+                        physical.region.as_ref().unwrap().start_line.unwrap(),
+                    )
+                })
+                .collect()
+        };
+        let expect = |lock_lines: &[i64]| -> Vec<(String, i64)> {
+            std::iter::once(("pyproject.toml".to_string(), 3))
+                .chain(lock_lines.iter().map(|line| ("uv.lock".to_string(), *line)))
+                .collect()
+        };
+
+        assert_eq!(lines_at("4.2.16"), expect(&[2]));
+        // Compared as PEP 440 versions, not strings: 5.1 == 5.1.0
+        assert_eq!(lines_at("5.1.0"), expect(&[6]));
+        // No block at this version: every block, as before
+        assert_eq!(lines_at("3.2"), expect(&[2, 6, 10]));
     }
 
     #[test]
