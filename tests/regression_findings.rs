@@ -65,7 +65,7 @@ fn exact(raw: &str) -> VersionRange {
     }
 }
 
-/// `<fixed` exclusive range, as PyPI emits per `fixed_in` entry.
+/// `<fixed` exclusive range: the upper bound a fix version sets.
 fn below(raw: &str) -> VersionRange {
     VersionRange {
         min: None,
@@ -75,7 +75,7 @@ fn below(raw: &str) -> VersionRange {
     }
 }
 
-/// `*` match-all range, as PyPI emits when no fix bounds the range.
+/// `*` match-all range: no bound on either side.
 fn wildcard() -> VersionRange {
     VersionRange {
         min: None,

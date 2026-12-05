@@ -56,12 +56,11 @@ impl PypiSource {
 
     /// Get cache entry for a package/version.
     fn cache_entry(&self, name: &str, version: &str) -> CacheEntry {
-        // -v2: v0.4.7 changed the converted Vulnerability payload for PyPI advisories:
-        // no-fix advisories now emit a wildcard range, and every fixed_in branch emits its
-        // own range. Old v1 cache files deserialize successfully but preserve false-negative
-        // ranges, so they must not be reused.
+        // -v3: the affected range is now pinned to the queried version. Old v2 files
+        // deserialize successfully but carry open-ended ranges (`<fix`, `*`) that flag every
+        // other version of the package in the same lock, so they must not be reused.
         self.cache
-            .database_entry(&format!("pypi-v2-{name}-{version}"))
+            .database_entry(&format!("pypi-v3-{name}-{version}"))
     }
 
     /// Fetch vulnerability data from PyPI for a single package with retry
@@ -122,11 +121,14 @@ impl PypiSource {
             .await
             .map_err(|e| AuditError::DatabaseDownload(Box::new(e)))?;
 
+        let queried_version = Version::from_str(version).map_err(|e| {
+            AuditError::other(format!("invalid version '{version}' for {name}: {e}"))
+        })?;
         let vulnerabilities = data
             .vulnerabilities
             .unwrap_or_default()
             .into_iter()
-            .map(|vuln| Self::convert_pypi_vulnerability(name, vuln))
+            .map(|vuln| Self::convert_pypi_vulnerability(name, &queried_version, vuln))
             .collect::<Vec<_>>();
 
         // Cache the result
@@ -140,11 +142,14 @@ impl PypiSource {
     }
 
     /// Convert PyPI vulnerability format to internal format
-    fn convert_pypi_vulnerability(package: &str, vuln: PypiVulnerability) -> Vulnerability {
+    fn convert_pypi_vulnerability(
+        package: &str,
+        queried_version: &Version,
+        vuln: PypiVulnerability,
+    ) -> Vulnerability {
         let severity = Self::map_severity(&vuln);
 
-        // Extract affected version ranges from details or use current version
-        let affected_versions = Self::extract_affected_ranges(&vuln);
+        let affected_versions = Self::extract_affected_ranges(&vuln, queried_version);
 
         // Convert fixed_in strings to Versions
         let fixed_versions = vuln
@@ -181,38 +186,35 @@ impl PypiSource {
         Severity::Unknown
     }
 
-    /// Extract affected version ranges from vulnerability details
-    fn extract_affected_ranges(vuln: &PypiVulnerability) -> Vec<VersionRange> {
-        // PyPI doesn't provide structured affected ranges, so each fixed version
-        // is treated as the upper bound of an affected range. Carrying every
-        // fixed version (not just the first) preserves multi-branch fixes, e.g.
-        // a vulnerability fixed in both 2.31.1 and 3.0.2 leaves 3.0.1 affected.
-        if let Some(fixed_in) = &vuln.fixed_in {
-            let ranges: Vec<VersionRange> = fixed_in
-                .iter()
-                .filter_map(|raw| {
-                    Version::from_str(raw).ok().map(|version| VersionRange {
-                        min: None,
-                        max: Some(version),
-                        constraint: format!("<{raw}"),
-                        max_inclusive: false,
-                    })
-                })
-                .collect();
-            if !ranges.is_empty() {
-                return ranges;
-            }
+    /// Affected range for an advisory PyPI returned for `queried_version`
+    fn extract_affected_ranges(
+        vuln: &PypiVulnerability,
+        queried_version: &Version,
+    ) -> Vec<VersionRange> {
+        // PyPI doesn't provide structured affected ranges, so each fixed version is
+        // treated as an upper bound: the queried version is affected when it sits below
+        // any of them. Checking every fixed version (not just the first) preserves
+        // multi-branch fixes, e.g. a vulnerability fixed in both 2.31.1 and 3.0.2 leaves
+        // 3.0.1 affected. With no usable fix version the server's assertion is trusted:
+        // the JSON API is queried per version and only returns advisories for it.
+        let fixed_versions: Vec<Version> = vuln
+            .fixed_in
+            .iter()
+            .flatten()
+            .filter_map(|raw| Version::from_str(raw).ok())
+            .collect();
+        if !fixed_versions.is_empty() && fixed_versions.iter().all(|fix| queried_version >= fix) {
+            return Vec::new();
         }
 
-        // No usable fix version to bound a range. The PyPI JSON API is queried
-        // per installed version and only returns advisories that apply to that
-        // version, so trust the server's assertion with a match-all range rather
-        // than emitting an empty list, which the matcher reads as "not affected".
+        // The range is pinned to the queried version. A lock can hold several versions of
+        // one package, and an open-ended `<fix` range from one version's answer would
+        // flag the others.
         vec![VersionRange {
-            min: None,
-            max: None,
-            constraint: "*".to_string(),
-            max_inclusive: false,
+            min: Some(queried_version.clone()),
+            max: Some(queried_version.clone()),
+            constraint: format!("=={queried_version}"),
+            max_inclusive: true,
         }]
     }
 
@@ -289,7 +291,7 @@ impl VulnerabilityProvider for PypiSource {
         let mut package_iter = packages.iter().cloned();
         let mut successful_fetches = 0;
         let mut failed_fetches = 0;
-        let mut vuln_map = HashMap::new();
+        let mut fetched = Vec::new();
 
         // Start initial batch of requests
         for _ in 0..PYPI_MAX_CONCURRENT_REQUESTS.min(packages.len()) {
@@ -315,7 +317,7 @@ impl VulnerabilityProvider for PypiSource {
                             name,
                             version
                         );
-                        vuln_map.insert(name, vulns);
+                        fetched.push((name, version, vulns));
                     }
                 }
                 Err(e) => {
@@ -331,6 +333,15 @@ impl VulnerabilityProvider for PypiSource {
             if let Some(ref bar) = pb {
                 bar.inc(1);
             }
+        }
+
+        // A lock can pin one package at several versions; each version's answer is kept.
+        // Answers arrive in completion order, so they are sorted first: the order decides
+        // which ID an aliased advisory is reported under, and it must not vary between runs.
+        fetched.sort_by(|a, b| (&a.0, &a.1).cmp(&(&b.0, &b.1)));
+        let mut vuln_map: HashMap<String, Vec<Vulnerability>> = HashMap::new();
+        for (name, _version, vulns) in fetched {
+            vuln_map.entry(name).or_default().extend(vulns);
         }
 
         // Finish progress bar
@@ -399,45 +410,59 @@ mod tests {
         }
     }
 
+    fn affected(fixed_in: Option<Vec<&str>>, queried: &str) -> Vec<VersionRange> {
+        PypiSource::extract_affected_ranges(
+            &vuln_with_fixed_in(fixed_in),
+            &Version::from_str(queried).unwrap(),
+        )
+    }
+
+    fn any_contains(ranges: &[VersionRange], version: &str) -> bool {
+        let version = Version::from_str(version).unwrap();
+        ranges.iter().any(|range| range.contains(&version))
+    }
+
     #[test]
     fn test_multiple_fixed_versions_cover_all_branches() {
         // Fixed in both 2.31.1 and 3.0.2: 3.0.1 must remain flagged. The old
-        // `.first()` logic only emitted <2.31.1 and missed the 3.x branch.
-        let vuln = vuln_with_fixed_in(Some(vec!["2.31.1", "3.0.2"]));
-        let ranges = PypiSource::extract_affected_ranges(&vuln);
+        // `.first()` logic only looked at 2.31.1 and missed the 3.x branch.
+        let fixed_in = || Some(vec!["2.31.1", "3.0.2"]);
 
-        assert!(ranges
-            .iter()
-            .any(|range| range.contains(&Version::from_str("3.0.1").unwrap())));
-        assert!(ranges
-            .iter()
-            .any(|range| range.contains(&Version::from_str("2.31.0").unwrap())));
+        assert!(any_contains(&affected(fixed_in(), "3.0.1"), "3.0.1"));
+        assert!(any_contains(&affected(fixed_in(), "2.31.0"), "2.31.0"));
         // Above every fix version, nothing should match.
-        assert!(!ranges
-            .iter()
-            .any(|range| range.contains(&Version::from_str("3.5.0").unwrap())));
+        assert!(affected(fixed_in(), "3.5.0").is_empty());
     }
 
     #[test]
-    fn test_no_fixed_in_trusts_server_with_wildcard() {
+    fn test_range_is_pinned_to_the_queried_version() {
+        // The answer for 5.1.2 must not flag 4.2.16 pinned in the same lock: an
+        // open-ended `<5.1.8` range did exactly that.
+        let ranges = affected(Some(vec!["5.0.14", "5.1.8"]), "5.1.2");
+
+        assert!(any_contains(&ranges, "5.1.2"));
+        assert!(!any_contains(&ranges, "4.2.16"));
+
+        // Same for an advisory without a fix, formerly a match-all range.
+        let ranges = affected(None, "5.1.2");
+        assert!(!any_contains(&ranges, "4.2.16"));
+    }
+
+    #[test]
+    fn test_no_fixed_in_trusts_server() {
         // PyPI returns this advisory only because it applies to the queried
-        // version. With no fix to bound a range, a match-all range keeps it from
-        // being silently dropped as "not affected".
-        let vuln = vuln_with_fixed_in(None);
-        let ranges = PypiSource::extract_affected_ranges(&vuln);
-
-        assert_eq!(ranges.len(), 1);
-        assert!(ranges[0].contains(&Version::from_str("1.0.0").unwrap()));
-        assert!(ranges[0].contains(&Version::from_str("99.0.0").unwrap()));
+        // version. With no fix to compare against, the queried version stays
+        // affected instead of being silently dropped.
+        assert!(any_contains(&affected(None, "1.0.0"), "1.0.0"));
+        assert!(any_contains(&affected(None, "99.0.0"), "99.0.0"));
     }
 
     #[test]
-    fn test_unparseable_fixed_in_falls_back_to_wildcard() {
-        let vuln = vuln_with_fixed_in(Some(vec!["not-a-version"]));
-        let ranges = PypiSource::extract_affected_ranges(&vuln);
-
-        assert_eq!(ranges.len(), 1);
-        assert!(ranges[0].contains(&Version::from_str("4.2.0").unwrap()));
+    fn test_unparseable_fixed_in_trusts_server() {
+        assert!(any_contains(
+            &affected(Some(vec!["not-a-version"]), "4.2.0"),
+            "4.2.0"
+        ));
     }
 
     #[test]
