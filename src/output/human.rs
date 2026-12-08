@@ -403,7 +403,7 @@ pub(crate) fn generate_human_report(
             writeln!(output, "{}", "FIX SUGGESTIONS".style(styles.header))?;
             let mut builder = Builder::new();
             builder.push_record(["Package", "Suggested Fix"]);
-            for (package, fixes) in &package_fixes {
+            for ((package, _), fixes) in &package_fixes {
                 let Some((version_str, count)) = fix_version_summary(fixes) else {
                     continue;
                 };
@@ -423,7 +423,7 @@ pub(crate) fn generate_human_report(
         } else if !is_detailed {
             writeln!(output)?;
             writeln!(output, "{}", "FIX SUGGESTIONS".style(styles.header))?;
-            for (package, fixes) in &package_fixes {
+            for ((package, _), fixes) in &package_fixes {
                 let Some((version_str, count)) = fix_version_summary(fixes) else {
                     continue;
                 };
@@ -446,7 +446,7 @@ pub(crate) fn generate_human_report(
         } else {
             writeln!(output, "{}", "FIX SUGGESTIONS".style(styles.header))?;
             writeln!(output, "---------------")?;
-            for (package, fixes) in &package_fixes {
+            for ((package, _), fixes) in &package_fixes {
                 let Some((version_str, count)) = fix_version_summary(fixes) else {
                     continue;
                 };

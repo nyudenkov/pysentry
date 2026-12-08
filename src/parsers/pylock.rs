@@ -189,17 +189,14 @@ pub async fn pylock_edges(project_dir: &Path) -> HashMap<PackageName, HashSet<Pa
         return HashMap::new();
     };
 
-    lock.packages
-        .iter()
-        .map(|pkg| {
-            let children = pkg
-                .dependencies
-                .iter()
-                .map(|dep| PackageName::new(&dep.name))
-                .collect();
-            (PackageName::new(&pkg.name), children)
-        })
-        .collect()
+    crate::parsers::reachability::union_edges(lock.packages.iter().map(|pkg| {
+        let children = pkg
+            .dependencies
+            .iter()
+            .map(|dep| PackageName::new(&dep.name))
+            .collect();
+        (PackageName::new(&pkg.name), children)
+    }))
 }
 
 pub struct PyLockParser {
@@ -393,10 +390,11 @@ impl ProjectParser for PyLockParser {
         for package in &lock.packages {
             let package_name = PackageName::new(&package.name);
 
-            if seen_packages.contains(&package_name) {
+            // PEP 751 repeats a package once per marker-selected version, and each of them
+            // gets installed somewhere, so only an exact (name, version) repeat is dropped.
+            if !seen_packages.insert((package_name.clone(), package.version.clone())) {
                 continue;
             }
-            seen_packages.insert(package_name.clone());
 
             let version = match &package.version {
                 Some(version_str) => match Version::from_str(version_str) {
@@ -464,10 +462,8 @@ impl ProjectParser for PyLockParser {
             // transitives a `mypkg[extra]` declaration activates, so extras-only
             // transitives cannot be recovered at reachability time. Edges therefore
             // only include each package's main dependencies.
-            let edges: HashMap<PackageName, HashSet<PackageName>> = lock
-                .packages
-                .iter()
-                .map(|pkg| {
+            let edges =
+                crate::parsers::reachability::union_edges(lock.packages.iter().map(|pkg| {
                     let key = PackageName::new(&pkg.name);
                     let vals: HashSet<PackageName> = pkg
                         .dependencies
@@ -475,8 +471,7 @@ impl ProjectParser for PyLockParser {
                         .map(|d| PackageName::new(&d.name))
                         .collect();
                     (key, vals)
-                })
-                .collect();
+                }));
             let reachable = crate::parsers::reachability::reachable_closure(&seeds, &edges);
             dependencies.retain(|d| reachable.contains(&d.name));
         }
@@ -643,6 +638,43 @@ version = "2.28.1"
         assert_eq!(
             dependencies[0].version,
             Version::from_str("2.28.1").unwrap()
+        );
+    }
+
+    // PEP 751 repeats a package once per marker-selected version. Dedup by name alone
+    // kept the first and silently dropped the rest.
+    #[tokio::test]
+    async fn test_pylock_keeps_every_pinned_version_of_a_package() {
+        let lock_content = r#"
+lock-version = "1.0"
+created-by = "test-tool"
+
+[[package]]
+name = "django"
+version = "4.2.16"
+marker = "python_full_version < '3.10'"
+
+[[package]]
+name = "django"
+version = "5.1.2"
+marker = "python_full_version >= '3.10'"
+
+[[package]]
+name = "Django"
+version = "5.1.2"
+"#;
+
+        let (_temp_dir, project_path) = create_test_pylock_file(lock_content, "pylock.toml").await;
+        let (deps, _) = PyLockParser::new()
+            .parse_dependencies(&project_path, false, true, false)
+            .await
+            .unwrap();
+
+        let versions: Vec<String> = deps.iter().map(|d| d.version.to_string()).collect();
+        assert_eq!(
+            versions,
+            ["4.2.16", "5.1.2"],
+            "both pinned versions are scanned, the exact repeat is dropped"
         );
     }
 

@@ -22,10 +22,40 @@ pub fn reachable_closure(
     visited
 }
 
+/// Collect parent → children edges, merging the children of a repeated parent. A lock can
+/// pin one package at several versions, each with its own dependency list; collecting
+/// straight into a map would keep only the last one.
+pub(crate) fn union_edges(
+    edges: impl IntoIterator<
+        Item = (
+            crate::types::PackageName,
+            HashSet<crate::types::PackageName>,
+        ),
+    >,
+) -> HashMap<crate::types::PackageName, HashSet<crate::types::PackageName>> {
+    let mut merged: HashMap<_, HashSet<_>> = HashMap::new();
+    for (parent, children) in edges {
+        merged.entry(parent).or_default().extend(children);
+    }
+    merged
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::types::PackageName;
+
+    #[test]
+    fn test_union_edges_merges_children_of_a_repeated_parent() {
+        let merged = union_edges([
+            (pkg("django"), pkgs(&["asgiref", "backports-zoneinfo"])),
+            (pkg("django"), pkgs(&["asgiref", "tzdata"])),
+        ]);
+        assert_eq!(
+            merged.get(&pkg("django")),
+            Some(&pkgs(&["asgiref", "backports-zoneinfo", "tzdata"]))
+        );
+    }
 
     fn pkg(name: &str) -> PackageName {
         PackageName::new(name)

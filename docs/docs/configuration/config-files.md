@@ -191,7 +191,7 @@ When `fail_on_partial` is `true` (the default, fail-closed) a partial scan still
 | `while_no_fix` | array | Vulnerability IDs or aliases to ignore while no fix exists | `[]` |
 | `packages` | array | Package names whose findings are suppressed entirely (config-only) | `[]` |
 
-Ignore entries match the advisory's primary ID and aliases, so a CVE suppression can match a GHSA or PYSEC advisory for the same vulnerability. PySentry logs a warning when an ignore entry did not match any advisory during the run.
+Ignore entries match the advisory's primary ID and aliases, so a CVE suppression can match a GHSA or PYSEC advisory for the same vulnerability. PySentry logs a warning when an ignore entry did not match any advisory during the run. Ignored findings are **still reported** (tagged as suppressed in every format) but never trigger the non-zero exit; the same applies to `--ignore` and `--ignore-while-no-fix`.
 
 `packages` suppresses every finding for the named packages — names are compared with full PEP 503 normalization, so `zope.interface`, `Zope_Interface`, and `zope-interface` are equivalent. Suppressed findings are **still reported** (tagged as suppressed in every format) but never trigger the non-zero exit. A `packages` entry that matches nothing logs a warning, mirroring `ids`.
 

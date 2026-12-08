@@ -76,8 +76,8 @@ Names match by PEP 735 normalization (`--group typing-test` matches a declared `
 
 | Option | Description | Default |
 |--------|-------------|---------|
-| `--ignore` | Vulnerability IDs to ignore (repeatable) | `[]` |
-| `--ignore-while-no-fix` | Ignore vulnerabilities only while no fix is available | `[]` |
+| `--ignore` | Vulnerability IDs to ignore: still reported (tagged as suppressed), excluded from the exit code (repeatable) | `[]` |
+| `--ignore-while-no-fix` | Vulnerability IDs to ignore only while no fix is available: still reported (tagged as suppressed), excluded from the exit code (repeatable) | `[]` |
 
 ## Cache Options
 

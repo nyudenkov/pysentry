@@ -147,17 +147,14 @@ pub async fn poetry_lock_edges(project_dir: &Path) -> HashMap<PackageName, HashS
         return HashMap::new();
     };
 
-    lock.packages
-        .iter()
-        .map(|pkg| {
-            let children = pkg
-                .dependencies
-                .keys()
-                .map(|name| PackageName::new(name))
-                .collect();
-            (PackageName::new(&pkg.name), children)
-        })
-        .collect()
+    crate::parsers::reachability::union_edges(lock.packages.iter().map(|pkg| {
+        let children = pkg
+            .dependencies
+            .keys()
+            .map(|name| PackageName::new(name))
+            .collect();
+        (PackageName::new(&pkg.name), children)
+    }))
 }
 
 /// Poetry lock file parser
@@ -256,11 +253,12 @@ impl ProjectParser for PoetryLockParser {
             let package_name = PackageName::new(&package.name);
             let version = Version::from_str(&package.version)?;
 
-            // Skip if we've already processed this package (deduplication)
-            if seen_packages.contains(&package_name) {
+            // Poetry pins several versions of one package for multiple-constraint
+            // dependencies, and each of them gets installed somewhere, so only an exact
+            // (name, version) repeat is dropped.
+            if !seen_packages.insert((package_name.clone(), version.clone())) {
                 continue;
             }
-            seen_packages.insert(package_name.clone());
 
             let is_direct = direct_set.contains(&package_name);
 
@@ -304,10 +302,8 @@ impl ProjectParser for PoetryLockParser {
             // extras the project requested on that package. Poetry's lock encodes
             // [package.extras] as a table of PEP 508 strings (e.g. "h2 (>=3,<5)"), so
             // we use manifest_reader::extract_package_name to recover the bare name.
-            let edges: HashMap<PackageName, HashSet<PackageName>> = lock
-                .packages
-                .iter()
-                .map(|pkg| {
+            let edges =
+                crate::parsers::reachability::union_edges(lock.packages.iter().map(|pkg| {
                     let key = PackageName::new(&pkg.name);
                     let mut vals: HashSet<PackageName> = pkg
                         .dependencies
@@ -336,8 +332,7 @@ impl ProjectParser for PoetryLockParser {
                         }
                     }
                     (key, vals)
-                })
-                .collect();
+                }));
             let reachable = crate::parsers::reachability::reachable_closure(&seeds, &edges);
             dependencies.retain(|d| reachable.contains(&d.name));
         }
@@ -487,6 +482,49 @@ files = []
                 PackageName::new("sqlparse")
             ])),
             "edges come from the [package.dependencies] table keys"
+        );
+    }
+
+    // Poetry pins one package at several versions for multiple-constraint dependencies.
+    // Dedup by name alone kept the first and silently dropped the rest.
+    #[tokio::test]
+    async fn test_poetry_lock_keeps_every_pinned_version_of_a_package() {
+        let lock_content = r#"
+[[package]]
+name = "django"
+version = "4.2.16"
+optional = false
+groups = ["main"]
+markers = "python_version < \"3.10\""
+files = []
+
+[[package]]
+name = "django"
+version = "5.1.2"
+optional = false
+groups = ["main"]
+markers = "python_version >= \"3.10\""
+files = []
+
+[[package]]
+name = "Django"
+version = "5.1.2"
+optional = false
+groups = ["main"]
+files = []
+"#;
+
+        let (_temp_dir, project_path) = create_test_poetry_lock(lock_content).await;
+        let (deps, _) = PoetryLockParser::new()
+            .parse_dependencies(&project_path, false, true, false)
+            .await
+            .unwrap();
+
+        let versions: Vec<String> = deps.iter().map(|d| d.version.to_string()).collect();
+        assert_eq!(
+            versions,
+            ["4.2.16", "5.1.2"],
+            "both pinned versions are scanned, the exact repeat is dropped"
         );
     }
 
