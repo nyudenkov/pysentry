@@ -2,7 +2,7 @@
 
 use crate::audit::merge::calculate_dependency_stats;
 use crate::cli::{
-    resolve_styles, AuditArgs, ColorChoice, ResolverTypeArg, VulnerabilitySourceType,
+    resolve_styles, AuditArgs, AuditFormat, ColorChoice, ResolverTypeArg, VulnerabilitySourceType,
 };
 use crate::commands::version::{check_for_update_silent, CURRENT_VERSION};
 use crate::notifications::display::{
@@ -163,7 +163,15 @@ pub async fn audit(
         }
     }
 
-    if !audit_args.is_quiet() {
+    // Outside GitHub Actions these notices print to stdout. A json, sarif or markdown report
+    // printed there may be piped into a parser, so notices accompany only the human report or
+    // a report written to a file (`--output`). The whole block is skipped, not just the print,
+    // so such a run does not use up the once-a-day footer or update check. GitHub Actions gets
+    // them as workflow annotations.
+    let notices_allowed = matches!(audit_args.format, AuditFormat::Human)
+        || audit_args.output.is_some()
+        || ci_env.is_github_actions();
+    if !audit_args.is_quiet() && notices_allowed {
         #[cfg(feature = "hotpath")]
         let _hp_notices =
             hotpath::MeasurementGuardSync::new("audit::post_audit_notices", false, false);
