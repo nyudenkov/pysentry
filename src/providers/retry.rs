@@ -72,17 +72,98 @@ where
 ///
 /// This is the standard retry policy for HTTP operations:
 /// - Timeouts (connection or read)
-/// - Connection errors
+/// - Requests that got no answer (refused or dropped connection)
+/// - Connections dropped while the body was being read
 /// - Rate limiting (429)
-/// - Service unavailable (503)
+/// - Server errors that are usually transient (500, 502, 503, 504)
 pub fn is_http_error_retryable(err: &AuditError) -> bool {
     match err {
         AuditError::Http(e) => {
             e.is_timeout()
-                || e.is_connect()
+                || e.is_request()
+                || is_interrupted_body(e)
                 || e.status()
-                    .is_some_and(|s| s.as_u16() == 429 || s.as_u16() == 503)
+                    .is_some_and(|s| matches!(s.as_u16(), 429 | 500 | 502 | 503 | 504))
         }
         _ => false,
+    }
+}
+
+/// Whether the connection broke while the response body was being read. reqwest gives a body
+/// that arrived whole but is not valid JSON the same kind (`is_decode`); asking for that one
+/// again returns the same answer.
+fn is_interrupted_body(err: &reqwest::Error) -> bool {
+    (err.is_body() || err.is_decode())
+        && !std::error::Error::source(err).is_some_and(|source| source.is::<serde_json::Error>())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+
+    /// The error a provider builds from a real response with this status.
+    async fn status_error(client: &reqwest::Client, status: u16) -> AuditError {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let _ = stream.read(&mut [0; 1024]).unwrap();
+            write!(stream, "HTTP/1.1 {status} X\r\nContent-Length: 0\r\n\r\n").unwrap();
+        });
+        let response = client.get(url).send().await.unwrap();
+        server.join().unwrap();
+        AuditError::Http(response.error_for_status().unwrap_err())
+    }
+
+    #[tokio::test]
+    async fn test_retryable_error_statuses() {
+        // A proxy from the environment would answer instead of the listener.
+        let client = reqwest::Client::builder().no_proxy().build().unwrap();
+        let mut retried = Vec::new();
+        for status in [
+            400, 401, 403, 404, 408, 410, 429, 500, 501, 502, 503, 504, 505, 507, 522,
+        ] {
+            if is_http_error_retryable(&status_error(&client, status).await) {
+                retried.push(status);
+            }
+        }
+        assert_eq!(retried, [429, 500, 502, 503, 504]);
+    }
+
+    /// The error a provider gets reading JSON from a server that sends `response` and closes.
+    async fn read_error(client: &reqwest::Client, response: &'static str) -> AuditError {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let _ = stream.read(&mut [0; 1024]).unwrap();
+            stream.write_all(response.as_bytes()).unwrap();
+        });
+        let result = match client.get(url).send().await {
+            Ok(response) => response.json::<serde_json::Value>().await,
+            Err(e) => Err(e),
+        };
+        server.join().unwrap();
+        AuditError::Http(result.unwrap_err())
+    }
+
+    #[tokio::test]
+    async fn test_dropped_connection_is_retryable_but_bad_json_is_not() {
+        let client = reqwest::Client::builder().no_proxy().build().unwrap();
+        let retryable = |err: AuditError| is_http_error_retryable(&err);
+
+        // Closed before the answer, inside the headers, and inside the body.
+        assert!(retryable(read_error(&client, "").await));
+        assert!(retryable(
+            read_error(&client, "HTTP/1.1 200 X\r\nCont").await
+        ));
+        let cut_body = "HTTP/1.1 200 X\r\nContent-Length: 50\r\n\r\n{\"id\":";
+        assert!(retryable(read_error(&client, cut_body).await));
+
+        // A complete body that is not JSON: asking again gives the same answer.
+        let not_json = "HTTP/1.1 200 X\r\nContent-Length: 8\r\n\r\nnot json";
+        assert!(!retryable(read_error(&client, not_json).await));
     }
 }
