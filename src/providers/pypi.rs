@@ -98,28 +98,28 @@ impl PypiSource {
         let url = format!("https://pypi.org/pypi/{name}/{version}/json");
         debug!("Fetching vulnerabilities from PyPI: {}", url);
 
-        let response = self
-            .client
-            .get(&url)
-            .send()
-            .await
-            .map_err(|e| AuditError::DatabaseDownload(Box::new(e)))?;
+        // Request and status errors stay `AuditError::Http`: that is the only variant
+        // `is_http_error_retryable` recognises, and wrapped in anything else a timeout, a
+        // refused connection or a 429/503 was never retried.
+        let response = self.client.get(&url).send().await?;
 
         if !response.status().is_success() {
             if response.status() == 404 {
                 // Package not found - return empty vulnerabilities
                 return Ok(vec![]);
             }
-            return Err(AuditError::other(format!(
-                "PyPI API returned error: {}",
-                response.status()
-            )));
+            return match response.error_for_status() {
+                Err(e) => Err(AuditError::Http(e)),
+                // error_for_status() only yields Err for 4xx/5xx; a non-success status
+                // that is not an error (e.g. a bare 3xx) must still surface as a failure.
+                Ok(resp) => Err(AuditError::other(format!(
+                    "PyPI API returned error: {}",
+                    resp.status()
+                ))),
+            };
         }
 
-        let data: PypiPackageResponse = response
-            .json()
-            .await
-            .map_err(|e| AuditError::DatabaseDownload(Box::new(e)))?;
+        let data: PypiPackageResponse = response.json().await?;
 
         let queried_version = Version::from_str(version).map_err(|e| {
             AuditError::other(format!("invalid version '{version}' for {name}: {e}"))
@@ -131,11 +131,14 @@ impl PypiSource {
             .map(|vuln| Self::convert_pypi_vulnerability(name, &queried_version, vuln))
             .collect::<Vec<_>>();
 
-        // Cache the result
+        // Cache the result. A failed write costs only the cache: returned as an error it
+        // would discard the answer just fetched.
         if !self.no_cache {
             // Directory creation handled by cache entry write
             let content = serde_json::to_vec(&vulnerabilities)?;
-            cache_entry.write(&content).await?;
+            if let Err(e) = cache_entry.write(&content).await {
+                warn!("Failed to write PyPI cache for {} {}: {}", name, version, e);
+            }
         }
 
         Ok(vulnerabilities)
@@ -290,7 +293,6 @@ impl VulnerabilityProvider for PypiSource {
         let mut futures = FuturesUnordered::new();
         let mut package_iter = packages.iter().cloned();
         let mut successful_fetches = 0;
-        let mut failed_fetches = 0;
         let mut fetched = Vec::new();
 
         // Start initial batch of requests
@@ -320,12 +322,17 @@ impl VulnerabilityProvider for PypiSource {
                         fetched.push((name, version, vulns));
                     }
                 }
+                // A package PyPI did not answer for has unknown status, not "no advisories".
+                // Counting the failure and returning `Ok` reported such a scan as complete:
+                // with the network down `--sources pypi` printed zero findings and exited 0.
+                // The source fails on the first lookup that is out of retries and does not
+                // wait for the rest: with PyPI unreachable each of them would spend its
+                // retries too, which is minutes on a large lock.
                 Err(e) => {
-                    failed_fetches += 1;
-                    warn!(
-                        "Failed to fetch vulnerabilities for {} {}: {}",
-                        name, version, e
-                    );
+                    if let Some(ref bar) = pb {
+                        bar.abandon_with_message("PyPI query failed");
+                    }
+                    return Err(e);
                 }
             }
 
@@ -346,16 +353,12 @@ impl VulnerabilityProvider for PypiSource {
 
         // Finish progress bar
         if let Some(bar) = pb {
-            bar.finish_with_message(format!(
-                "Queried PyPI: {} successful, {} failed",
-                successful_fetches, failed_fetches
-            ));
+            bar.finish_with_message(format!("Queried PyPI: {successful_fetches} packages"));
         }
 
         debug!(
-            "PyPI vulnerability processing complete: {} successful, {} failed, {} packages with vulnerabilities",
+            "PyPI vulnerability processing complete: {} packages queried, {} with vulnerabilities",
             successful_fetches,
-            failed_fetches,
             vuln_map.len()
         );
 
