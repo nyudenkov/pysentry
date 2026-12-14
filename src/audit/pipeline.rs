@@ -933,6 +933,45 @@ async fn perform_audit(
             if !audit_args.is_quiet() {
                 eprintln!("Warning: {msg}");
             }
+        } else if detected_parser_name == "pylock.toml" {
+            // A pylock.toml without `packages.dependencies` (uv and pip export it that way)
+            // cannot show what the main dependencies pull in. When the lock holds a main
+            // dependency, a package a group names may ship to production through it, so every
+            // package of the lock joins the main-reachable set: a group threshold can still
+            // tighten the packages its group names, and can no longer loosen the global
+            // `fail_on` for a package main brings in transitively. The set is extended, not
+            // replaced: a main dependency can reach the scan from outside the lock
+            // (`--include-scripts`). Nothing changes when the lock holds no main dependency
+            // (a lock with records would show nothing reachable from main either) or no
+            // package named by a group that has a threshold (no group threshold applies).
+            let lock_packages = crate::parsers::pylock::pylock_packages_without_dependency_records(
+                &audit_args.path,
+            )
+            .await
+            .unwrap_or_default();
+            let holds_main_dependency = lock_packages
+                .iter()
+                .any(|package| main_reachable.contains(package));
+            let holds_group_policy_package = lock_packages.iter().any(|package| {
+                group_attribution.get(package).is_some_and(|groups| {
+                    groups
+                        .iter()
+                        .any(|group| audit_args.group_fail_on.contains_key(group))
+                })
+            });
+            if holds_main_dependency && holds_group_policy_package {
+                main_reachable.extend(lock_packages);
+                let msg = "per-group fail thresholds ([groups.*]) are configured but \
+                           pylock.toml records no dependencies between its packages \
+                           (`packages.dependencies` is optional in PEP 751); a group \
+                           threshold cannot loosen the global fail_on for the packages of this \
+                           lock and applies only to the packages the group names directly. \
+                           Scan a uv.lock or poetry.lock for full per-group thresholds";
+                tracing::warn!("{msg}");
+                if !audit_args.is_quiet() {
+                    eprintln!("Warning: {msg}");
+                }
+            }
         }
     }
 

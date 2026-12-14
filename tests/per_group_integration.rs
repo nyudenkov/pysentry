@@ -219,3 +219,37 @@ fn test_unknown_group_errors() {
         .failure()
         .stderr(predicates::str::contains("available groups:"));
 }
+
+/// (e) Groups come from a config file and the lock is a `pylock.toml` without
+/// `packages.dependencies`, as uv and pip export it: the scan is refused instead of silently
+/// keeping only the packages the group names.
+#[test]
+fn test_config_groups_on_pylock_without_edges_errors() {
+    let project = tempfile::TempDir::new().expect("project tempdir");
+    std::fs::write(
+        project.path().join("pyproject.toml"),
+        "[project]\nname = \"myapp\"\nversion = \"0.1.0\"\ndependencies = [\"a>=1.0\"]\n\n\
+         [dependency-groups]\ndev = [\"b>=1.0\"]\n",
+    )
+    .expect("write pyproject.toml");
+    std::fs::write(
+        project.path().join("pylock.toml"),
+        "lock-version = \"1.0\"\ncreated-by = \"test\"\n\n\
+         [[packages]]\nname = \"a\"\nversion = \"1.0.0\"\n\n\
+         [[packages]]\nname = \"b\"\nversion = \"1.0.0\"\n\n\
+         [[packages]]\nname = \"c\"\nversion = \"1.0.0\"\n",
+    )
+    .expect("write pylock.toml");
+    let config = project.path().join(".pysentry.toml");
+    std::fs::write(&config, "version = 1\n\n[defaults]\ngroups = [\"dev\"]\n")
+        .expect("write .pysentry.toml");
+
+    assert_cmd::Command::cargo_bin("pysentry")
+        .expect("pysentry binary must be compiled")
+        .arg(project.path())
+        .env("PYSENTRY_CONFIG", &config)
+        .env_remove("PYSENTRY_NO_CONFIG")
+        .assert()
+        .failure()
+        .stderr(predicates::str::contains("--group cannot be applied"));
+}

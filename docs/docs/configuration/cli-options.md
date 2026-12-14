@@ -67,6 +67,8 @@ Names match by PEP 735 normalization (`--group typing-test` matches a declared `
 
 :::warning Requires a lock file
 `--group` needs a group-aware lock file — `uv.lock`, `poetry.lock`, or `pylock.toml` (including named `pylock.<name>.toml` variants) — next to your `pyproject.toml`. Without one, PySentry exits with an error rather than silently auditing every dependency. `Pipfile.lock` is **not** supported (Pipfile has no dependency-group concept).
+
+A `pylock.toml` works with `--group` only when it records dependencies between packages (`packages.dependencies`, which PEP 751 makes optional). Locks exported by uv and pip leave it out, and PySentry exits with an error for them. Scan `uv.lock` instead, or export a `pylock.toml` limited to the packages you want audited and scan it without `--group`.
 :::
 
 `--group` cannot be combined with `--exclude-extra` (or config `scope = "main"`), `--requirements-files`, or `--no-resolver`. It can also be set in config via `[defaults] groups` — see [Configuration Files](./config-files.md).

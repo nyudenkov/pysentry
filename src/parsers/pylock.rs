@@ -46,6 +46,16 @@ struct PyLock {
     packages: Vec<PyLockPackage>,
 }
 
+impl PyLock {
+    /// Whether any package carries the `dependencies` key. PEP 751 makes the key optional and
+    /// uv and pip leave it out; an explicit `dependencies = []` is a record.
+    fn records_dependencies(&self) -> bool {
+        self.packages
+            .iter()
+            .any(|package| package.dependencies.is_some())
+    }
+}
+
 #[derive(Debug, Clone, Deserialize)]
 struct PyLockPackage {
     name: String,
@@ -60,7 +70,7 @@ struct PyLockPackage {
     requires_python: Option<String>,
     #[serde(default)]
     #[allow(dead_code)]
-    dependencies: Vec<PyLockDependency>,
+    dependencies: Option<Vec<PyLockDependency>>,
     #[serde(default)]
     vcs: Option<PyLockVcsSource>,
     #[serde(default)]
@@ -200,10 +210,35 @@ pub async fn pylock_edges(project_dir: &Path) -> HashMap<PackageName, HashSet<Pa
         let children = pkg
             .dependencies
             .iter()
+            .flatten()
             .map(|dep| PackageName::new(&dep.name))
             .collect();
         (PackageName::new(&pkg.name), children)
     }))
+}
+
+/// Every package name of the `pylock.toml` in `project_dir`, when the file has packages and
+/// none of them records `dependencies`; `None` for any other file, a missing one included.
+/// Like [`pylock_edges`], it reads only the plain `pylock.toml`, not a named variant.
+///
+/// Such a lock cannot show what the main dependencies pull in, so per-group policy has to
+/// treat all of its packages as main-reachable.
+pub async fn pylock_packages_without_dependency_records(
+    project_dir: &Path,
+) -> Option<HashSet<PackageName>> {
+    let content = tokio::fs::read_to_string(project_dir.join("pylock.toml"))
+        .await
+        .ok()?;
+    let lock = PyLockParser::deserialize_pylock(&content).ok()?;
+    if lock.packages.is_empty() || lock.records_dependencies() {
+        return None;
+    }
+    Some(
+        lock.packages
+            .iter()
+            .map(|package| PackageName::new(&package.name))
+            .collect(),
+    )
 }
 
 pub struct PyLockParser {
@@ -463,10 +498,33 @@ impl ProjectParser for PyLockParser {
                     let vals: HashSet<PackageName> = pkg
                         .dependencies
                         .iter()
+                        .flatten()
                         .map(|d| PackageName::new(&d.name))
                         .collect();
                     (key, vals)
                 }));
+            // `packages.dependencies` is optional in PEP 751, and a lock where no package
+            // has the key gives the closure nothing to follow: it would keep the seeds and
+            // silently drop everything they pull in. An explicit `dependencies = []` is a
+            // record and is trusted. Nothing is lost, and the scan goes on, when there are
+            // no seeds (the closure is empty whatever the edges) or no package beyond them.
+            let lock_records_dependencies = lock.records_dependencies();
+            let has_package_beyond_seeds = dependencies
+                .iter()
+                .any(|dependency| !seeds.contains(&dependency.name));
+            if !lock_records_dependencies && !seeds.is_empty() && has_package_beyond_seeds {
+                return Err(AuditError::DependencyRead(Box::new(std::io::Error::new(
+                    std::io::ErrorKind::InvalidInput,
+                    format!(
+                        "--group cannot be applied to {}: the file records no dependencies \
+                         between its packages (`packages.dependencies` is optional in PEP 751), \
+                         so the packages a group pulls in cannot be told apart from the rest. \
+                         Scan a uv.lock or poetry.lock instead, or export a pylock.toml limited \
+                         to the packages you want audited and scan it without --group.",
+                        pylock_path.display()
+                    ),
+                ))));
+            }
             let reachable = crate::parsers::reachability::reachable_closure(&seeds, &edges);
             dependencies.retain(|d| reachable.contains(&d.name));
         }
@@ -520,7 +578,7 @@ impl PyLockParser {
     fn infer_direct_deps(packages: &[PyLockPackage]) -> HashSet<PackageName> {
         let mut transitive_names: HashSet<PackageName> = HashSet::new();
         for package in packages {
-            for dep in &package.dependencies {
+            for dep in package.dependencies.iter().flatten() {
                 transitive_names.insert(PackageName::new(&dep.name));
             }
         }
@@ -1282,6 +1340,122 @@ dependencies = ["a>=1.0"]
         assert!(names.contains("a"));
         assert!(names.contains("b"));
         assert!(names.contains("c"));
+    }
+
+    // Parses `lock_content` next to `pyproject_content` with the `dev` group selected.
+    async fn parse_with_dev_group(
+        lock_content: &str,
+        pyproject_content: &str,
+        direct_only: bool,
+    ) -> Result<Vec<String>> {
+        let (temp_dir, project_path) = create_test_pylock_file(lock_content, "pylock.toml").await;
+        tokio::fs::write(temp_dir.path().join("pyproject.toml"), pyproject_content)
+            .await
+            .unwrap();
+
+        let parser = PyLockParser::new().with_groups(Some(HashSet::from(["dev".to_string()])));
+        let (deps, _) = parser
+            .parse_dependencies(&project_path, false, false, direct_only)
+            .await?;
+        let mut names: Vec<String> = deps.iter().map(|d| d.name.to_string()).collect();
+        names.sort();
+        Ok(names)
+    }
+
+    // Two packages, neither with a `dependencies` key, as uv and pip export them.
+    const LOCK_WITHOUT_DEPENDENCY_KEYS: &str = r#"
+lock-version = "1.0"
+created-by = "test-tool"
+
+[[packages]]
+name = "a"
+version = "1.0.0"
+
+[[packages]]
+name = "b"
+version = "1.0.0"
+"#;
+
+    // With a group selected the closure kept the seed `a` and silently dropped `b`, which
+    // may be exactly what `a` pulls in.
+    #[tokio::test]
+    async fn test_pylock_group_without_dependency_keys_is_rejected() {
+        let pyproject = "[project]\nname = \"myapp\"\ndependencies = [\"a>=1.0\"]\n";
+
+        let error = parse_with_dev_group(LOCK_WITHOUT_DEPENDENCY_KEYS, pyproject, false)
+            .await
+            .unwrap_err()
+            .to_string();
+
+        assert!(
+            error.contains("--group cannot be applied") && error.contains("packages.dependencies"),
+            "the error names the flag and the missing key: {error}"
+        );
+    }
+
+    // Every package in the lock is a seed, so the closure has nothing to drop.
+    #[tokio::test]
+    async fn test_pylock_group_without_dependency_keys_accepts_seed_only_lock() {
+        let pyproject = "[project]\nname = \"myapp\"\ndependencies = [\"a>=1.0\", \"b>=1.0\"]\n";
+
+        let names = parse_with_dev_group(LOCK_WITHOUT_DEPENDENCY_KEYS, pyproject, false)
+            .await
+            .unwrap();
+
+        assert_eq!(names, vec!["a".to_string(), "b".to_string()]);
+    }
+
+    // `--direct-only` has already dropped `b`; the closure would not drop anything more.
+    #[tokio::test]
+    async fn test_pylock_group_without_dependency_keys_accepts_direct_only() {
+        let pyproject = "[project]\nname = \"myapp\"\ndependencies = [\"a>=1.0\"]\n";
+
+        let names = parse_with_dev_group(LOCK_WITHOUT_DEPENDENCY_KEYS, pyproject, true)
+            .await
+            .unwrap();
+
+        assert_eq!(names, vec!["a".to_string()]);
+    }
+
+    // No seeds means an empty closure whatever the lock records, so nothing is refused.
+    #[tokio::test]
+    async fn test_pylock_group_without_dependency_keys_accepts_empty_group() {
+        let pyproject = "[project]\nname = \"myapp\"\n\n[dependency-groups]\ndev = []\n";
+
+        let names = parse_with_dev_group(LOCK_WITHOUT_DEPENDENCY_KEYS, pyproject, false)
+            .await
+            .unwrap();
+
+        assert!(
+            names.is_empty(),
+            "an empty group selects nothing: {names:?}"
+        );
+    }
+
+    // `dependencies = []` says the package has none: `b` is unreachable, not unknown.
+    #[tokio::test]
+    async fn test_pylock_group_trusts_explicit_empty_dependencies() {
+        let lock_content = r#"
+lock-version = "1.0"
+created-by = "test-tool"
+
+[[packages]]
+name = "a"
+version = "1.0.0"
+dependencies = []
+
+[[packages]]
+name = "b"
+version = "1.0.0"
+dependencies = []
+"#;
+        let pyproject = "[project]\nname = \"myapp\"\ndependencies = [\"a>=1.0\"]\n";
+
+        let names = parse_with_dev_group(lock_content, pyproject, false)
+            .await
+            .unwrap();
+
+        assert_eq!(names, vec!["a".to_string()]);
     }
 
     // groups=None: reachability block skipped; all packages returned.

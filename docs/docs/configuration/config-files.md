@@ -221,6 +221,8 @@ fail_on = "critical"
 
 Thresholds resolve **strictest-wins per context**: a finding's effective threshold is the lowest (strictest) across every context that reaches it. A group-only package (never pulled into your main/production dependencies) takes its group threshold outright, so it can be *looser* than global — that is how `[groups.dev] fail_on = "critical"` lets a medium-severity dev-only advisory pass while production still fails on medium. A package that also ships to production keeps the global `fail_on` as a floor that a permissive group can only tighten, never loosen.
 
+A `pylock.toml` supports this in full only when it records dependencies between packages (`packages.dependencies`, which PEP 751 makes optional). Locks exported by uv and pip leave it out, so PySentry cannot tell a dev-only package from one a main dependency pulls in. When such a lock holds both a main dependency and a package named by a group with a threshold, PySentry prints a warning: a group threshold then cannot loosen the global `fail_on` for the packages of that lock, and it applies only to the packages the group names directly. Scan `uv.lock` or `poetry.lock` for full per-group thresholds.
+
 ### `[output]`
 
 | Option | Type | Description | Default |
