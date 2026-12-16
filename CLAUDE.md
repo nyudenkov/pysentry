@@ -38,7 +38,7 @@ When you change the left column, you MUST also do the middle column:
 | If you change | You must also | Verify with |
 |---|---|---|
 | `Commands`/`ConfigCommands` dispatch in `src/main.rs` | mirror it in `src/python.rs` | `cargo check --all-features` |
-| Serialization format of any cached payload | bump that cache's version marker (see Cache Safety) | grep `pypa-v2` / `RESOLUTION_CACHE_FORMAT_VERSION` |
+| Serialization format of any cached payload | bump that cache's version marker (see Cache Safety) | `rg 'database_entry\('` / `RESOLUTION_CACHE_FORMAT_VERSION` |
 | CLI args with `conflicts_with` constraints | re-check the invariant post-merge in `perform_audit` - clap only validates CLI args, NOT config-file values merged in later | regression test |
 | Version in `Cargo.toml` | update hardcoded version strings in `README.md`, `docs/docs/troubleshooting.md`, `.github/ISSUE_TEMPLATE/bug_report.yml` (`pyproject.toml` is dynamic via maturin - no edit needed) | `rg '<old-version>'` returns nothing |
 | Any user-facing option (new flag, or changed semantics) | wire BOTH entry paths - the CLI flag in `cli.rs` AND the config field through `merge.rs` - and test via a config file, not just the CLI. options that work on one path only have shipped as bugs | regression test with a `.pysentry.toml` fixture |
@@ -103,9 +103,9 @@ One line per directory; read the module's `mod.rs`/source for current file layou
 - Atomic writes via temp-file + rename pattern - see `CacheEntry::write_atomic_sync`
 - Idempotent deletes - `NotFound` errors treated as success
 - Write failures only logged at WARN level, NEVER retried - retry storms corrupt the cache
-- Resolution cache: 24h TTL, content-based keys (requirements + resolver + Python version)
-- Vuln DB cache: 24h TTL
-- **Versioned cache keys:** any change to a cached payload's serialization format MUST bump that cache's version marker so old and new binaries never read each other's files. Vuln DB: the source string passed to `database_entry` (e.g. `pypa-v2`). Resolution: `RESOLUTION_CACHE_FORMAT_VERSION` in `src/cache/audit.rs`. An old binary reading a new-format file has already shipped as a panic.
+- Resolution cache: 24h TTL by default (`[cache].resolution_ttl`), content-based keys (requirements + resolver + Python version)
+- Vuln DB cache: 48h TTL by default (`[cache].vulnerability_ttl`)
+- **Versioned cache keys:** any change to a cached payload's serialization format MUST bump that cache's version marker so old and new binaries never read each other's files. Vuln DB: the versioned source string each provider passes to `database_entry` (`pypa-vN`, `osv-vN-…`, `pypi-vN-…`). Resolution: `RESOLUTION_CACHE_FORMAT_VERSION` in `src/cache/audit.rs`. An old binary reading a new-format file has already shipped as a panic.
 
 **Cache Locations:** `~/.cache/pysentry/vulnerability-db/`, `~/.cache/pysentry/dependency-resolution/`
 
@@ -117,12 +117,12 @@ One line per directory; read the module's `mod.rs`/source for current file layou
 
 ## Config & Runtime
 
-**Config Discovery:** `.pysentry.toml` (project) → `~/.config/pysentry/config.toml` (user) → `/etc/pysentry/config.toml` (system)
+**Config Discovery:** `.pysentry.toml`, then `pyproject.toml` `[tool.pysentry]` (project) → `~/.config/pysentry/config.toml` (user) → `/etc/pysentry/config.toml` (system, Unix only)
 **Override Env Vars:** `PYSENTRY_CONFIG` (path override), `PYSENTRY_NO_CONFIG` (disable all config)
 
 **CLI Structure:** See `src/cli.rs` (arg definitions), `src/audit/pipeline.rs` (audit execution), `src/commands/` (subcommand handlers), `src/main.rs` (dispatch)
 - Main: `pysentry [options] [path]`
-- Subcommands: `resolvers`, `check-version`, `config {init|show|validate}`
+- Subcommands: `resolvers`, `check-version`, `config {init|validate|show|path}`
 
 ## Git Workflow
 
