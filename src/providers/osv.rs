@@ -632,31 +632,36 @@ impl OsvSource {
 
     /// Fetch full vulnerability details for a specific vulnerability ID
     async fn fetch_vulnerability_details(&self, vuln_id: &str) -> Result<Option<OsvAdvisory>> {
+        // Request and status errors stay `AuditError::Http`: that is the only variant
+        // `is_http_error_retryable` recognises. A 5xx or 429 used to come back as `Ok(None)`
+        // and a refused connection as another variant, so neither was retried, and the
+        // record was dropped from a scan that still reported itself complete.
         let response = self
             .client
             .get(format!("{}/vulns/{vuln_id}", self.base_url()))
             .send()
-            .await
-            .map_err(|e| AuditError::DatabaseDownload(Box::new(e)))?;
+            .await?;
 
+        // A record OSV no longer serves is skipped, not a failed scan.
         if response.status() == 404 {
             return Ok(None);
         }
 
         if !response.status().is_success() {
-            warn!(
-                "OSV API returned error {} for vulnerability {}",
-                response.status(),
-                vuln_id
-            );
-            return Ok(None);
+            return match response.error_for_status() {
+                Err(e) => Err(AuditError::Http(e)),
+                // error_for_status() only yields Err for 4xx/5xx; a non-success status
+                // that is not an error (e.g. a bare 3xx) must still surface as a failure.
+                Ok(resp) => Err(AuditError::other(format!(
+                    "OSV API returned {} for vulnerability {}",
+                    resp.status(),
+                    vuln_id
+                ))),
+            };
         }
 
         // Get the raw response text first to debug parsing issues
-        let response_text = response
-            .text()
-            .await
-            .map_err(|e| AuditError::DatabaseDownload(Box::new(e)))?;
+        let response_text = response.text().await?;
 
         // Try to parse the JSON response normally first
         match serde_json::from_str::<OsvAdvisory>(&response_text) {
@@ -1016,17 +1021,16 @@ impl VulnerabilityProvider for OsvSource {
                     failed_fetches += 1;
                     debug!("No details available for vulnerability: {} (may be malformed or removed from OSV database)", vuln_id);
                 }
+                // A record OSV did not answer for is unknown, not "not affected". Counting the
+                // failure and returning `Ok` reported such a scan as complete, and the partial
+                // database was cached for the full TTL, so later scans of the same lock kept
+                // missing the record after OSV recovered. The source fails on the first record
+                // that is out of retries; nothing is cached.
                 Err(e) => {
-                    failed_fetches += 1;
-                    // Categorize error types to provide better user feedback
-                    let error_str = e.to_string();
-                    if error_str.contains("timeout") || error_str.contains("connect") {
-                        warn!("Network error fetching vulnerability {}: {}", vuln_id, e);
-                    } else if error_str.contains("decode") || error_str.contains("json") {
-                        debug!("Data parsing issue for vulnerability {} (likely upstream data quality issue): {}", vuln_id, e);
-                    } else {
-                        debug!("Failed to fetch vulnerability {}: {}", vuln_id, e);
+                    if let Some(ref bar) = details_pb {
+                        bar.abandon_with_message("OSV vulnerability details failed");
                     }
+                    return Err(e);
                 }
             }
 
