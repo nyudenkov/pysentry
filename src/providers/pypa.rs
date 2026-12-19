@@ -299,7 +299,10 @@ impl PypaSource {
         // -v4: non-PEP 440 range bounds (`2.10.0-NA`) are now parsed instead of dropped
         // (issue #180). The payload stores the parsed ranges, so a -v3 file would keep
         // the open-ended ranges and their false positives until it expires.
-        self.cache.database_entry("pypa-v4")
+        // -v5: a range with several introduced/fixed pairs now stores one range per pair
+        // instead of only the last pair. A -v4 file would keep the missing pairs, and the
+        // findings they hide, until it expires.
+        self.cache.database_entry("pypa-v5")
     }
 
     /// Download and parse `PyPA` advisory database, returning a pre-built VulnerabilityDatabase.
@@ -567,8 +570,7 @@ impl PypaSource {
             // Process version ranges
             for range in &affected.ranges {
                 if range.range_type == "ECOSYSTEM" {
-                    let version_range = Self::parse_pypa_range(range);
-                    ranges.push(version_range);
+                    ranges.extend(Self::parse_pypa_range(range));
                 }
             }
         }
@@ -576,57 +578,24 @@ impl PypaSource {
         Ok(ranges)
     }
 
-    /// Parse a `PyPA` range into our internal format
-    fn parse_pypa_range(range: &PypaRange) -> VersionRange {
-        let mut min_version: Option<Version> = None;
-        let mut max_version: Option<Version> = None;
-        let mut has_fixed = false;
-
-        for event in &range.events {
-            if let Some(introduced) = &event.introduced {
+    /// Parse a `PyPA` range into our internal format: one range per `introduced`.
+    fn parse_pypa_range(range: &PypaRange) -> Vec<VersionRange> {
+        super::ranges_from_events(
+            range.events.iter().map(|event| {
+                (
+                    event.introduced.as_deref(),
+                    event.fixed.as_deref(),
+                    event.last_affected.as_deref(),
+                )
+            }),
+            |introduced| {
                 if introduced == "0" {
-                    min_version = Some(Version::new([0, 0, 0]));
-                } else if let Ok(version) = Version::from_str(introduced) {
-                    min_version = Some(version);
+                    Some(Version::new([0, 0, 0]))
+                } else {
+                    Version::from_str(introduced).ok()
                 }
-            }
-
-            if let Some(fixed) = &event.fixed {
-                if let Some(version) = super::parse_upper_bound(fixed) {
-                    max_version = Some(version);
-                    has_fixed = true;
-                }
-            }
-
-            if let Some(last) = &event.last_affected {
-                if !has_fixed {
-                    if let Some(version) = super::parse_upper_bound(last) {
-                        // A range may list several `last_affected` events; the highest
-                        // one is the ceiling.
-                        max_version = max_version.max(Some(version));
-                    }
-                }
-            }
-        }
-
-        let max_inclusive = !has_fixed && max_version.is_some();
-
-        // Build constraint string
-        let constraint = match (&min_version, &max_version, max_inclusive) {
-            (Some(min), Some(max), true) => format!(">={min},<={max}"),
-            (Some(min), Some(max), false) => format!(">={min},<{max}"),
-            (Some(min), None, _) => format!(">={min}"),
-            (None, Some(max), true) => format!("<={max}"),
-            (None, Some(max), false) => format!("<{max}"),
-            (None, None, _) => "*".to_string(),
-        };
-
-        VersionRange {
-            min: min_version,
-            max: max_version,
-            constraint,
-            max_inclusive,
-        }
+            },
+        )
     }
 
     /// Extract fixed versions from `PyPA` advisory for a specific package
@@ -991,7 +960,7 @@ withdrawn: "2023-11-08T00:54:24Z"
             database_specific: None,
         };
 
-        let version_range = PypaSource::parse_pypa_range(&range);
+        let version_range = &PypaSource::parse_pypa_range(&range)[0];
         assert!(version_range.max_inclusive);
         assert!(version_range.constraint.contains("<="));
         assert!(version_range.contains(&Version::from_str("1.8.0").unwrap()));
@@ -1023,7 +992,8 @@ withdrawn: "2023-11-08T00:54:24Z"
     fn test_non_pep440_last_affected_still_bounds_the_range() {
         // Issue #180: PYSEC-2024-266 carries `last_affected: 2.10.0-NA`. Dropping the
         // bound left the range open-ended and flagged apache-airflow 3.4.0.
-        let version_range = PypaSource::parse_pypa_range(&range_with_last_affected(&["2.10.0-NA"]));
+        let version_range =
+            &PypaSource::parse_pypa_range(&range_with_last_affected(&["2.10.0-NA"]))[0];
 
         assert!(version_range.contains(&Version::from_str("2.10.0").unwrap()));
         assert!(!version_range.contains(&Version::from_str("2.10.1").unwrap()));
@@ -1033,14 +1003,106 @@ withdrawn: "2023-11-08T00:54:24Z"
     #[test]
     fn test_highest_last_affected_is_the_ceiling() {
         // PYSEC-2024-264 lists the release and its pre-releases as separate events.
-        let version_range = PypaSource::parse_pypa_range(&range_with_last_affected(&[
+        let version_range = &PypaSource::parse_pypa_range(&range_with_last_affected(&[
             "2.9.0-NA",
             "2.9.0-beta1",
             "2.9.0-rc3",
-        ]));
+        ]))[0];
 
         assert!(version_range.contains(&Version::from_str("2.9.0").unwrap()));
         assert!(!version_range.contains(&Version::from_str("2.9.1").unwrap()));
+    }
+
+    fn range_with_events(events: &[(&str, &str)]) -> PypaRange {
+        PypaRange {
+            range_type: "ECOSYSTEM".to_string(),
+            repo: None,
+            events: events
+                .iter()
+                .map(|(kind, raw)| PypaEvent {
+                    introduced: (*kind == "introduced").then(|| (*raw).to_string()),
+                    fixed: (*kind == "fixed").then(|| (*raw).to_string()),
+                    last_affected: (*kind == "last_affected").then(|| (*raw).to_string()),
+                    limit: None,
+                })
+                .collect(),
+            database_specific: None,
+        }
+    }
+
+    fn affected_by(ranges: &[VersionRange], version: &str) -> bool {
+        let version = Version::from_str(version).unwrap();
+        ranges.iter().any(|range| range.contains(&version))
+    }
+
+    #[test]
+    fn test_every_introduced_fixed_pair_is_kept() {
+        // PYSEC-2026-2412 (cinder) has no `versions` list. One min/max pair for the whole
+        // range kept only `>=8.0.0,<9.0.0` and missed cinder 7.0.1.
+        let ranges = PypaSource::parse_pypa_range(&range_with_events(&[
+            ("introduced", "0"),
+            ("fixed", "7.0.2"),
+            ("introduced", "8.0.0"),
+            ("fixed", "9.0.0"),
+        ]));
+
+        assert_eq!(ranges.len(), 2);
+        assert!(affected_by(&ranges, "7.0.1"));
+        assert!(!affected_by(&ranges, "7.0.2"));
+        assert!(affected_by(&ranges, "8.5.0"));
+        assert!(!affected_by(&ranges, "9.0.0"));
+    }
+
+    #[test]
+    fn test_trailing_introduced_stays_open() {
+        // PYSEC-2026-733 (plone): the last pair has no fix. One min/max pair built
+        // `>=2.1.0,<2.0.6`, which no version satisfies.
+        let ranges = PypaSource::parse_pypa_range(&range_with_events(&[
+            ("introduced", "0"),
+            ("fixed", "2.0.6"),
+            ("introduced", "2.1.0"),
+        ]));
+
+        assert!(affected_by(&ranges, "2.0.5"));
+        assert!(!affected_by(&ranges, "2.0.6"));
+        assert!(affected_by(&ranges, "6.0.0"));
+    }
+
+    #[test]
+    fn test_pairs_listed_out_of_version_order() {
+        // PYSEC-2018-42 lists `2.5`..`2.5.5` before `2.4`..`2.4.5.0`, and a `last_affected`
+        // pair after a `fixed` one must still bound its own pair.
+        let ranges = PypaSource::parse_pypa_range(&range_with_events(&[
+            ("introduced", "2.5"),
+            ("fixed", "2.5.5"),
+            ("introduced", "2.4"),
+            ("fixed", "2.4.5.0"),
+            ("introduced", "3.0"),
+            ("last_affected", "3.1"),
+        ]));
+
+        assert!(affected_by(&ranges, "2.4.1"));
+        assert!(!affected_by(&ranges, "2.4.5"));
+        assert!(affected_by(&ranges, "2.5.4"));
+        assert!(!affected_by(&ranges, "2.5.5"));
+        assert!(affected_by(&ranges, "3.1"));
+        assert!(!affected_by(&ranges, "3.1.1"));
+    }
+
+    #[test]
+    fn test_second_introduced_in_an_open_pair_lowers_its_start() {
+        // No record in the PyPA snapshot has this shape; the range used to start at the
+        // last `introduced`, so keeping the first one would lose 1.0..2.0.
+        let ranges = PypaSource::parse_pypa_range(&range_with_events(&[
+            ("introduced", "2.0"),
+            ("introduced", "1.0"),
+            ("fixed", "3.0"),
+        ]));
+
+        assert!(affected_by(&ranges, "1.5"));
+        assert!(affected_by(&ranges, "2.5"));
+        assert!(!affected_by(&ranges, "0.9"));
+        assert!(!affected_by(&ranges, "3.0"));
     }
 
     #[test]

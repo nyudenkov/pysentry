@@ -5,7 +5,7 @@ use std::fmt;
 use std::str::FromStr;
 
 use crate::types::Version;
-use crate::{Result, VulnerabilityDatabase};
+use crate::{Result, VersionRange, VulnerabilityDatabase};
 
 pub(crate) use self::osv::OsvSource;
 pub(crate) use self::pypa::PypaSource;
@@ -136,6 +136,97 @@ fn parse_upper_bound(raw: &str) -> Option<Version> {
             None
         }
     }
+}
+
+/// One `introduced` and the bounds that close it, while an ECOSYSTEM/SEMVER range is read.
+#[derive(Default)]
+struct RangeBounds {
+    min: Option<Version>,
+    max: Option<Version>,
+    has_fixed: bool,
+}
+
+impl RangeBounds {
+    fn into_range(self) -> VersionRange {
+        let max_inclusive = !self.has_fixed && self.max.is_some();
+        let constraint = match (&self.min, &self.max, max_inclusive) {
+            (Some(min), Some(max), true) => format!(">={min},<={max}"),
+            (Some(min), Some(max), false) => format!(">={min},<{max}"),
+            (Some(min), None, _) => format!(">={min}"),
+            (None, Some(max), true) => format!("<={max}"),
+            (None, Some(max), false) => format!("<{max}"),
+            (None, None, _) => "*".to_string(),
+        };
+        VersionRange {
+            min: self.min,
+            max: self.max,
+            constraint,
+            max_inclusive,
+        }
+    }
+}
+
+/// The version ranges that one ECOSYSTEM/SEMVER range's events describe: one per
+/// `introduced`, closed by the `fixed` or `last_affected` events that follow it.
+///
+/// A single min/max pair for the whole range kept only the last pair: `<2.2.24` and
+/// `>=3.0,<3.1.12` vanished behind `>=3.2,<3.2.4`, and a trailing open `introduced` after a
+/// `fixed` gave a range no version satisfies. Events are read in the order listed, because
+/// some records list their pairs out of version order (`2.5`..`2.5.5`, then `2.4`..`2.4.5.0`).
+/// Within one pair the rules are as before: a later `fixed` replaces an earlier one, and
+/// several `last_affected` events take the highest unless a `fixed` came first. An
+/// `introduced` while the pair is still open moves its start down, never up.
+///
+/// `parse_introduced` gives the lower bound, since providers differ on `introduced: "0"`.
+/// Events are `(introduced, fixed, last_affected)`.
+fn ranges_from_events<'a>(
+    events: impl IntoIterator<Item = (Option<&'a str>, Option<&'a str>, Option<&'a str>)>,
+    parse_introduced: impl Fn(&str) -> Option<Version>,
+) -> Vec<VersionRange> {
+    let mut ranges = Vec::new();
+    let mut current: Option<RangeBounds> = None;
+
+    for (introduced, fixed, last_affected) in events {
+        if let Some(raw) = introduced {
+            let start = parse_introduced(raw);
+            match current.as_mut() {
+                // Still open: the interval starts at the lower of the two starts, and no
+                // lower bound (`None`) is the lowest.
+                Some(bounds) if bounds.max.is_none() => {
+                    bounds.min = bounds
+                        .min
+                        .take()
+                        .zip(start)
+                        .map(|(open, new)| open.min(new));
+                }
+                _ => {
+                    ranges.extend(current.take().map(RangeBounds::into_range));
+                    current = Some(RangeBounds {
+                        min: start,
+                        ..RangeBounds::default()
+                    });
+                }
+            }
+        }
+        if let Some(version) = fixed.and_then(parse_upper_bound) {
+            let bounds = current.get_or_insert_with(RangeBounds::default);
+            bounds.max = Some(version);
+            bounds.has_fixed = true;
+        }
+        if let Some(version) = last_affected.and_then(parse_upper_bound) {
+            let bounds = current.get_or_insert_with(RangeBounds::default);
+            if !bounds.has_fixed {
+                bounds.max = bounds.max.take().max(Some(version));
+            }
+        }
+    }
+
+    ranges.extend(current.map(RangeBounds::into_range));
+    // A range with no usable events stays unbounded, as before.
+    if ranges.is_empty() {
+        ranges.push(RangeBounds::default().into_range());
+    }
+    ranges
 }
 
 /// Trait for vulnerability data sources

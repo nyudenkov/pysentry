@@ -498,8 +498,9 @@ mod tests {
         let cache = AuditCache::new(temp_dir.path().to_path_buf());
 
         // Releases <= 0.4.4 stored a raw ZIP under "pypa-database.cache"; v0.4.5 moved to
-        // JSON under "pypa-v2". Both must stay invisible to the current "pypa-v4" entry
-        // (bumped again when range bound parsing changed, issue #180). Writing either old
+        // JSON under "pypa-v2". Both must stay invisible to the current "pypa-v5" entry
+        // (bumped again when range parsing changed: issue #180, then one range per
+        // introduced/fixed pair). Writing either old
         // file must not be read back through the current versioned key.
         let zip_entry = cache.database_entry("pypa");
         zip_entry.write(b"PK\x03\x04 old zip bytes").await.unwrap();
@@ -508,7 +509,7 @@ mod tests {
         assert!(zip_entry.path().exists());
         assert!(v2_entry.path().exists());
 
-        let versioned_entry = cache.database_entry("pypa-v4");
+        let versioned_entry = cache.database_entry("pypa-v5");
         assert_ne!(versioned_entry.path(), zip_entry.path());
         assert_ne!(versioned_entry.path(), v2_entry.path());
         assert!(!versioned_entry.path().exists());

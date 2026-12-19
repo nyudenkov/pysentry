@@ -217,8 +217,11 @@ impl OsvSource {
         // false negative this release fixes.
         // -v3: non-PEP 440 range bounds are now parsed instead of dropped (issue #180);
         // a -v2 file would keep the open-ended ranges.
+        // -v4: a range with several introduced/fixed pairs now stores one range per pair
+        // instead of only the last pair; a -v3 file would keep the missing pairs. This also
+        // retires -v3 files that cached a partial result after a failed details request.
         self.cache
-            .database_entry(&format!("osv-v3-{package_hash:x}"))
+            .database_entry(&format!("osv-v4-{package_hash:x}"))
     }
 
     /// Convert OSV advisory to internal vulnerability format for a specific package
@@ -320,62 +323,29 @@ impl OsvSource {
 
     /// Extract version ranges from OSV affected entry
     fn extract_osv_ranges(affected: &OsvAffected) -> Vec<VersionRange> {
-        let mut ranges = vec![];
-
-        for range in &affected.ranges {
-            if range.range_type != "ECOSYSTEM" && range.range_type != "SEMVER" {
-                continue;
-            }
-
-            let mut min_version = None;
-            let mut max_version = None;
-            let mut has_fixed = false;
-
-            for event in &range.events {
-                if let Some(intro) = &event.introduced {
-                    if intro != "0" {
-                        if let Ok(version) = Version::from_str(intro) {
-                            min_version = Some(version);
+        affected
+            .ranges
+            .iter()
+            .filter(|range| range.range_type == "ECOSYSTEM" || range.range_type == "SEMVER")
+            .flat_map(|range| {
+                super::ranges_from_events(
+                    range.events.iter().map(|event| {
+                        (
+                            event.introduced.as_deref(),
+                            event.fixed.as_deref(),
+                            event.last_affected.as_deref(),
+                        )
+                    }),
+                    |introduced| {
+                        if introduced == "0" {
+                            None
+                        } else {
+                            Version::from_str(introduced).ok()
                         }
-                    }
-                }
-                if let Some(fix) = &event.fixed {
-                    if let Some(version) = super::parse_upper_bound(fix) {
-                        max_version = Some(version);
-                        has_fixed = true;
-                    }
-                }
-                if let Some(last) = &event.last_affected {
-                    if !has_fixed {
-                        if let Some(version) = super::parse_upper_bound(last) {
-                            // A range may list several `last_affected` events; the
-                            // highest one is the ceiling.
-                            max_version = max_version.max(Some(version));
-                        }
-                    }
-                }
-            }
-
-            let max_inclusive = !has_fixed && max_version.is_some();
-
-            let constraint = match (&min_version, &max_version, max_inclusive) {
-                (Some(min), Some(max), true) => format!(">={min},<={max}"),
-                (Some(min), Some(max), false) => format!(">={min},<{max}"),
-                (Some(min), None, _) => format!(">={min}"),
-                (None, Some(max), true) => format!("<={max}"),
-                (None, Some(max), false) => format!("<{max}"),
-                (None, None, _) => "*".to_string(),
-            };
-
-            ranges.push(VersionRange {
-                min: min_version,
-                max: max_version,
-                constraint,
-                max_inclusive,
-            });
-        }
-
-        ranges
+                    },
+                )
+            })
+            .collect()
     }
 
     /// Extract exact affected versions from an OSV `affected.versions` list.
@@ -1614,6 +1584,50 @@ mod tests {
         assert!(ranges[0].contains(&Version::from_str("1.5.0").unwrap()));
         // Version above upper bound should not
         assert!(!ranges[0].contains(&Version::from_str("1.5.1").unwrap()));
+    }
+
+    #[test]
+    fn test_every_introduced_fixed_pair_is_kept() {
+        // PYSEC-2026-2412 (cinder): one min/max pair for the whole range kept only
+        // `>=8.0.0,<9.0.0`.
+        let event = |introduced: Option<&str>, fixed: Option<&str>| OsvEvent {
+            introduced: introduced.map(str::to_string),
+            fixed: fixed.map(str::to_string),
+            last_affected: None,
+            limit: None,
+        };
+        let affected = OsvAffected {
+            package: OsvPackage {
+                ecosystem: "PyPI".to_string(),
+                name: "cinder".to_string(),
+                purl: None,
+            },
+            ranges: vec![OsvRange {
+                range_type: "ECOSYSTEM".to_string(),
+                repo: None,
+                events: vec![
+                    event(Some("0"), None),
+                    event(None, Some("7.0.2")),
+                    event(Some("8.0.0"), None),
+                    event(None, Some("9.0.0")),
+                ],
+                database_specific: None,
+            }],
+            versions: None,
+            database_specific: None,
+            ecosystem_specific: None,
+        };
+
+        let ranges = OsvSource::extract_osv_ranges(&affected);
+        let affected_by = |version: &str| {
+            let version = Version::from_str(version).unwrap();
+            ranges.iter().any(|range| range.contains(&version))
+        };
+        assert_eq!(ranges.len(), 2);
+        assert!(affected_by("7.0.1"));
+        assert!(!affected_by("7.0.2"));
+        assert!(affected_by("8.5.0"));
+        assert!(!affected_by("9.0.0"));
     }
 
     #[test]
