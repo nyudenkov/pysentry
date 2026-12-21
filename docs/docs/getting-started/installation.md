@@ -91,7 +91,7 @@ On push it uploads a SARIF report to Code Scanning; on pull requests it writes a
 | uvx                   | Python 3.10-3.15 and [uv](https://docs.astral.sh/uv/) |
 | Binaries              | No additional dependencies                            |
 | Python package        | Python 3.10-3.15                                      |
-| Rust package / Source | Rust 1.79+                                            |
+| Rust package / Source | Rust 1.88+                                            |
 
 ## Platform Support
 

@@ -2,7 +2,7 @@
 name = "pysentry"
 version = "0.5.0"
 edition = "2021"
-rust-version = "1.79"
+rust-version = "1.88"
 description = "Security vulnerability auditing for Python packages"
 license = "MIT"
 repository = "https://github.com/nyudenkov/pysentry"
