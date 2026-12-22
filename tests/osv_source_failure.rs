@@ -146,8 +146,10 @@ fn audit(service_url: &str, cache: &Path, max_retries: u32) -> Output {
         .env("HTTPS_PROXY", "http://127.0.0.1:9")
         .env("HTTP_PROXY", "http://127.0.0.1:9")
         .env("ALL_PROXY", "http://127.0.0.1:9")
-        .env("NO_PROXY", "127.0.0.1")
+        // Remove first: on Windows both names are one variable, and removing it last would
+        // send the stub requests to the closed port.
         .env_remove("no_proxy")
+        .env("NO_PROXY", "127.0.0.1")
         .output()
         .expect("run pysentry")
 }
