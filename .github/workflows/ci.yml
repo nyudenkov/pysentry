@@ -36,6 +36,10 @@ env:
 # macOS runners are scarce: the account gets 5 at a time, and GitHub cancels a job that
 # waits too long for one. So macOS runs all Rust checks in one job, tests the bindings on
 # the oldest and newest Python only, and is skipped on pushes to dev.
+#
+# shortcut: Intel macs, because macos-latest (arm64) often gets no runner. CI does not test
+# Apple Silicon meanwhile. Go back to macos-latest once GitHub adds macs, planned for early
+# 2027: https://github.com/orgs/community/discussions/211885
 jobs:
   fmt:
     name: Format Check
@@ -173,8 +177,8 @@ jobs:
         run: cargo test --release --verbose
 
   macos:
-    name: Clippy and Tests (macos-latest)
-    runs-on: macos-latest
+    name: Clippy and Tests (macos-15-intel)
+    runs-on: macos-15-intel
     if: (github.event.pull_request.draft == false || github.event_name != 'pull_request') && github.ref != 'refs/heads/dev'
     steps:
       - uses: actions/checkout@v4
@@ -215,13 +219,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(github.ref == 'refs/heads/dev' && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest", "windows-latest", "macos-latest"]') }}
+        os: ${{ fromJSON(github.ref == 'refs/heads/dev' && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest", "windows-latest", "macos-15-intel"]') }}
         python-version: ["3.10", "3.11", "3.12", "3.13", "3.14", "3.15"]
         exclude:
-          - { os: macos-latest, python-version: "3.11" }
-          - { os: macos-latest, python-version: "3.12" }
-          - { os: macos-latest, python-version: "3.13" }
-          - { os: macos-latest, python-version: "3.14" }
+          - { os: macos-15-intel, python-version: "3.11" }
+          - { os: macos-15-intel, python-version: "3.12" }
+          - { os: macos-15-intel, python-version: "3.13" }
+          - { os: macos-15-intel, python-version: "3.14" }
 
     steps:
       - uses: actions/checkout@v4

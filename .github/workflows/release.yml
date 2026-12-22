@@ -55,11 +55,11 @@ jobs:
             name: linux-arm64
             artifact_name: pysentry
           - target: x86_64-apple-darwin
-            os: macos-latest
+            os: macos-15-intel
             name: macos-x64
             artifact_name: pysentry
           - target: aarch64-apple-darwin
-            os: macos-latest
+            os: macos-15-intel
             name: macos-arm64
             artifact_name: pysentry
           - target: x86_64-pc-windows-msvc
@@ -233,13 +233,17 @@ jobs:
             target: aarch64-unknown-linux-gnu
           - os: windows-latest
             target: x86_64-pc-windows-msvc
-          - os: macos-latest
+          - os: macos-15-intel
             target: x86_64-apple-darwin
-          - os: macos-latest
+          - os: macos-15-intel
             target: aarch64-apple-darwin
     env:
       # One job per platform builds all versions. A job per version needed 16 macOS runners,
       # and GitHub cancels a job that waits too long for one.
+      #
+      # shortcut: Intel macs also build the arm64 files, because macos-latest (arm64) often
+      # gets no runner. Nothing here runs the arm64 build. Go back to macos-latest once GitHub
+      # adds macs, planned for early 2027: https://github.com/orgs/community/discussions/211885
       #
       # No 3.13t: PyO3 free-threaded support requires CPython 3.14+ (stable
       # free-threaded ABI). maturin fails on 3.13t with "Free-threaded Python
@@ -250,8 +254,9 @@ jobs:
         3.12
         3.13
         3.14
-        3.14t
         3.15
+      FREE_THREADED_VERSIONS: |
+        3.14t
         3.15t
     steps:
       - uses: actions/checkout@v4
@@ -287,6 +292,30 @@ jobs:
           sccache: "true"
           manylinux: ${{ steps.manylinux.outputs.version || 'auto' }}
           target: ${{ matrix.osarch.target }}
+
+      # Installed only after the regular versions are built: with both present on Windows,
+      # maturin takes 3.14t for 3.14 and the 3.14 wheel is silently missing.
+      - name: Set up free-threaded Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.FREE_THREADED_VERSIONS }}
+          allow-prereleases: true
+
+      - name: Build free-threaded wheels
+        uses: PyO3/maturin-action@v1.49.4
+        with:
+          command: build
+          args: --release --features python --out dist -i ${{ env.FREE_THREADED_VERSIONS }}
+          sccache: "true"
+          manylinux: ${{ steps.manylinux.outputs.version || 'auto' }}
+          target: ${{ matrix.osarch.target }}
+
+      - name: Check that every Python version has a wheel
+        shell: bash
+        run: |
+          for version in $PYTHON_VERSIONS $FREE_THREADED_VERSIONS; do
+            ls dist/pysentry_rs-*-cp3*-cp${version//./}-*.whl
+          done
 
       - name: Upload wheels
         uses: actions/upload-artifact@v4
