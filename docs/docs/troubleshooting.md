@@ -253,7 +253,7 @@ cat .pysentry.toml
 
 ### What does "UNKNOWN" severity mean?
 
-Some vulnerability advisories don't include CVSS scoring data, so PySentry can't determine their severity level. These are reported as `UNKNOWN`.
+PySentry takes the severity level from an advisory's CVSS score. If a GitHub advisory (`GHSA-...`) from OSV.dev has no score, PySentry uses the level GitHub assigned to it (since v0.5.1). Advisories with neither are reported as `UNKNOWN`.
 
 By default, unknown severity vulnerabilities cause a non-zero exit code (same as any other severity). To change this:
 

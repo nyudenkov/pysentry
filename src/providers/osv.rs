@@ -220,8 +220,10 @@ impl OsvSource {
         // -v4: a range with several introduced/fixed pairs now stores one range per pair
         // instead of only the last pair; a -v3 file would keep the missing pairs. This also
         // retires -v3 files that cached a partial result after a failed details request.
+        // -v5: GHSA records without CVSS now store the level GitHub assigned; a -v4 file
+        // would keep them at `unknown`.
         self.cache
-            .database_entry(&format!("osv-v4-{package_hash:x}"))
+            .database_entry(&format!("osv-v5-{package_hash:x}"))
     }
 
     /// Convert OSV advisory to internal vulnerability format for a specific package
@@ -317,7 +319,30 @@ impl OsvSource {
             Some((score, version)) => {
                 (Severity::from_cvss_score(score), Some(score), Some(version))
             }
-            None => (Severity::Unknown, None, None),
+            None => (Self::github_level(advisory), None, None),
+        }
+    }
+
+    /// The level GitHub assigned, for GHSA records that carry no usable CVSS score.
+    ///
+    /// The OSV schema leaves the meaning of `database_specific` to each database, so the
+    /// field is read from GHSA records only, and any value GitHub does not use today stays
+    /// `Unknown`.
+    fn github_level(advisory: &OsvAdvisory) -> Severity {
+        if !advisory.id.starts_with("GHSA-") {
+            return Severity::Unknown;
+        }
+        let level = advisory
+            .database_specific
+            .as_ref()
+            .and_then(|fields| fields.get("severity"))
+            .and_then(|level| level.as_str());
+        match level {
+            Some("CRITICAL") => Severity::Critical,
+            Some("HIGH") => Severity::High,
+            Some("MODERATE") => Severity::Medium,
+            Some("LOW") => Severity::Low,
+            _ => Severity::Unknown,
         }
     }
 
@@ -1301,8 +1326,66 @@ mod tests {
         assert!(cvss_score.is_none());
     }
 
+    fn map_json_severity(advisory: serde_json::Value) -> (Severity, Option<f32>, Option<u8>) {
+        OsvSource::map_osv_severity(&serde_json::from_value(advisory).unwrap())
+    }
+
     #[test]
-    fn test_severity_unknown_when_database_specific_only() {
+    fn test_github_level_stands_in_for_missing_cvss() {
+        for (level, expected) in [
+            ("LOW", Severity::Low),
+            ("MODERATE", Severity::Medium),
+            ("HIGH", Severity::High),
+            ("CRITICAL", Severity::Critical),
+            ("SEVERE", Severity::Unknown),
+            ("", Severity::Unknown),
+        ] {
+            let mapped = map_json_severity(serde_json::json!({
+                "id": "GHSA-955r-262c-33jc",
+                "database_specific": {"cwe_ids": ["CWE-506"], "severity": level}
+            }));
+            assert_eq!(mapped, (expected, None, None), "level {level:?}");
+        }
+    }
+
+    // The level is read from its own field only. A substring search over the whole object
+    // once graded records by whatever word came first in it.
+    #[test]
+    fn test_github_level_ignores_other_shapes() {
+        for database_specific in [
+            serde_json::json!({"severity": null}),
+            serde_json::json!({"severity": 9.8}),
+            serde_json::json!({"severity": ["HIGH"]}),
+            serde_json::json!({"note": "HIGH"}),
+            serde_json::json!("HIGH"),
+        ] {
+            let mapped = map_json_severity(serde_json::json!({
+                "id": "GHSA-955r-262c-33jc",
+                "database_specific": database_specific
+            }));
+            assert_eq!(mapped, (Severity::Unknown, None, None));
+        }
+    }
+
+    #[test]
+    fn test_cvss_wins_over_github_level() {
+        let with_score = |score: &str| {
+            map_json_severity(serde_json::json!({
+                "id": "GHSA-955r-262c-33jc",
+                "severity": [{"type": "CVSS_V3", "score": score}],
+                "database_specific": {"severity": "CRITICAL"}
+            }))
+        };
+        assert_eq!(with_score("5.0"), (Severity::Medium, Some(5.0), Some(3)));
+        assert_eq!(
+            with_score("CVSS:3.1/garbage"),
+            (Severity::Critical, None, None),
+            "a vector that does not parse is no score at all"
+        );
+    }
+
+    #[test]
+    fn test_level_in_database_specific_is_read_from_ghsa_only() {
         let advisory = OsvAdvisory {
             id: "TEST-006".to_string(),
             summary: Some("Test".to_string()),
