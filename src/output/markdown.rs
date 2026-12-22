@@ -110,7 +110,7 @@ pub(crate) fn generate_markdown_report(
         writeln!(output, "## 🐛 Vulnerabilities Found")?;
         writeln!(output)?;
 
-        for (i, m) in report.matches.iter().enumerate() {
+        for (i, m) in report.matches_for_display().enumerate() {
             let icon = if m.vulnerability.is_malware() {
                 MALWARE_ICON
             } else {
@@ -435,7 +435,7 @@ pub(crate) fn generate_markdown_summary(
     } else {
         let mut builder = Builder::new();
         builder.push_record(["ID", "Package", "Version", "Severity", "Type", "Fix"]);
-        for m in &report.matches {
+        for m in report.matches_for_display() {
             let id = if m.suppressed.is_some() {
                 format!("{} _(suppressed)_", m.vulnerability.id)
             } else {
@@ -633,6 +633,27 @@ mod tests {
         // Partial-scan callout naming the failed source.
         assert!(output.contains("Partial scan"));
         assert!(output.contains("osv"));
+    }
+
+    #[test]
+    fn test_markdown_lists_suppressed_findings_after_active_ones() {
+        use crate::vulnerability::database::SuppressionReason;
+        // `matches` holds the HIGH finding first, as the matcher sorts it.
+        let mut report = create_test_report_with_extras();
+        report.matches.first_mut().unwrap().suppressed = Some(SuppressionReason::IgnoredId);
+
+        let full = generate_markdown_report(&report).unwrap();
+        assert!(full.contains("### 1. 🟡 `GHSA-trans-5678`"), "{full}");
+        assert!(
+            full.contains("### 2. 🟠 `GHSA-test-1234` *(suppressed)*"),
+            "{full}"
+        );
+
+        let summary = generate_markdown_summary(&report).unwrap();
+        assert!(
+            summary.find("GHSA-trans-5678").unwrap() < summary.find("GHSA-test-1234").unwrap(),
+            "{summary}"
+        );
     }
 
     #[test]

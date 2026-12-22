@@ -262,6 +262,14 @@ impl AuditReport {
             .collect()
     }
 
+    /// Findings in the order people read them: active first, suppressed after, each group in
+    /// `matches` order. JSON and SARIF iterate `matches` itself, so their order stays.
+    pub fn matches_for_display(&self) -> impl Iterator<Item = &VulnerabilityMatch> {
+        let active = self.matches.iter().filter(|m| m.suppressed.is_none());
+        let suppressed = self.matches.iter().filter(|m| m.suppressed.is_some());
+        active.chain(suppressed)
+    }
+
     /// Get summary statistics (cached)
     pub fn summary(&self) -> &AuditSummary {
         self.cached_summary.get_or_init(|| {
@@ -589,6 +597,26 @@ pub(crate) mod test_helpers {
 #[cfg(test)]
 mod tests {
     use super::test_helpers::create_test_report;
+
+    #[test]
+    fn test_display_order_is_stable_within_active_and_suppressed() {
+        use crate::vulnerability::database::SuppressionReason;
+
+        let mut report = create_test_report();
+        let template = report.matches.remove(0);
+        for (id, suppressed) in [("a", true), ("b", false), ("c", true), ("d", false)] {
+            let mut finding = template.clone();
+            finding.vulnerability.id = id.to_string();
+            finding.suppressed = suppressed.then_some(SuppressionReason::IgnoredId);
+            report.matches.push(finding);
+        }
+
+        let displayed: Vec<&str> = report
+            .matches_for_display()
+            .map(|m| m.vulnerability.id.as_str())
+            .collect();
+        assert_eq!(displayed, ["b", "d", "a", "c"]);
+    }
 
     #[test]
     fn test_fixes_are_grouped_per_pinned_version() {

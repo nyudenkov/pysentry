@@ -33,19 +33,33 @@ fn type_column_budget(
         .max("transitive".len())
 }
 
-/// " (SUPPRESSED)" tag for a policy-suppressed finding, styled dim, or "" when not suppressed.
-/// Its unstyled width is `SUPPRESSED_TAG_WIDTH` (needed by the grid column-width calc).
+/// " (SUPPRESSED)" tag for a policy-suppressed finding, or "" when not suppressed. Unstyled:
+/// `style_finding` dims the whole line it sits in.
+/// Its width is `SUPPRESSED_TAG_WIDTH` (needed by the grid column-width calc).
 const SUPPRESSED_TAG: &str = " (SUPPRESSED)";
 const SUPPRESSED_TAG_WIDTH: usize = SUPPRESSED_TAG.len();
 
-fn suppressed_tag(
+fn suppressed_tag(m: &crate::vulnerability::database::VulnerabilityMatch) -> &'static str {
+    if m.suppressed.is_some() {
+        SUPPRESSED_TAG
+    } else {
+        ""
+    }
+}
+
+/// Renders one piece of a finding's line. A suppressed finding is rendered without styles and
+/// then dimmed as a whole, so its ID, package and severity colors are replaced, not layered.
+fn style_finding(
     m: &crate::vulnerability::database::VulnerabilityMatch,
     styles: &OutputStyles,
+    render: impl Fn(&OutputStyles) -> String,
 ) -> String {
     if m.suppressed.is_some() {
-        SUPPRESSED_TAG.style(styles.dimmed).to_string()
+        render(&OutputStyles::default())
+            .style(styles.dimmed)
+            .to_string()
     } else {
-        String::new()
+        render(styles)
     }
 }
 
@@ -262,30 +276,36 @@ pub(crate) fn generate_human_report(
             let type_budget =
                 type_column_budget(get_terminal_width(), id_w + pkg_w + ver_w + sev_w, 5);
 
-            for m in &report.matches {
-                let id_field = if m.vulnerability.withdrawn.is_some() {
-                    format!(
-                        "{} {}{}",
-                        m.vulnerability.id.style(styles.vuln_id),
-                        "(WITHDRAWN)".style(styles.withdrawn_tag),
-                        suppressed_tag(m, styles)
-                    )
-                } else {
-                    format!(
-                        "{}{}",
-                        m.vulnerability.id.style(styles.vuln_id),
-                        suppressed_tag(m, styles)
-                    )
-                };
+            for m in report.matches_for_display() {
+                let id_field = style_finding(m, styles, |styles| {
+                    if m.vulnerability.withdrawn.is_some() {
+                        format!(
+                            "{} {}{}",
+                            m.vulnerability.id.style(styles.vuln_id),
+                            "(WITHDRAWN)".style(styles.withdrawn_tag),
+                            suppressed_tag(m)
+                        )
+                    } else {
+                        format!(
+                            "{}{}",
+                            m.vulnerability.id.style(styles.vuln_id),
+                            suppressed_tag(m)
+                        )
+                    }
+                });
                 let dep_type = dep_type_label(m, report, false);
                 builder.push_record([
                     id_field,
-                    m.package_name.to_string().style(styles.package).to_string(),
-                    format!("v{}", m.installed_version),
-                    m.vulnerability
-                        .severity_label()
-                        .style(*styles.severity_label(&m.vulnerability))
-                        .to_string(),
+                    style_finding(m, styles, |styles| {
+                        m.package_name.to_string().style(styles.package).to_string()
+                    }),
+                    style_finding(m, styles, |_| format!("v{}", m.installed_version)),
+                    style_finding(m, styles, |styles| {
+                        m.vulnerability
+                            .severity_label()
+                            .style(*styles.severity_label(&m.vulnerability))
+                            .to_string()
+                    }),
                     truncate_cell(&dep_type, type_budget)
                         .style(styles.dimmed)
                         .to_string(),
@@ -295,62 +315,65 @@ pub(crate) fn generate_human_report(
             writeln!(output, "{table}")?;
         } else if !is_detailed {
             writeln!(output)?;
-            for m in &report.matches {
-                let withdrawn_tag = if m.vulnerability.withdrawn.is_some() {
-                    format!(" {}", "(WITHDRAWN)".style(styles.withdrawn_tag))
-                } else {
-                    String::new()
-                };
+            for m in report.matches_for_display() {
                 let dep_type = dep_type_label(m, report, false);
-                writeln!(
-                    output,
-                    "  {}{}{}  {} v{}  [{}] {}",
-                    m.vulnerability.id.style(styles.vuln_id),
-                    withdrawn_tag,
-                    suppressed_tag(m, styles),
-                    m.package_name.to_string().style(styles.package),
-                    m.installed_version,
-                    m.vulnerability
-                        .severity_label()
-                        .style(*styles.severity_label(&m.vulnerability)),
-                    dep_type.style(styles.dimmed)
-                )?;
+                let line = style_finding(m, styles, |styles| {
+                    let withdrawn_tag = if m.vulnerability.withdrawn.is_some() {
+                        format!(" {}", "(WITHDRAWN)".style(styles.withdrawn_tag))
+                    } else {
+                        String::new()
+                    };
+                    format!(
+                        "  {}{}{}  {} v{}  [{}] {}",
+                        m.vulnerability.id.style(styles.vuln_id),
+                        withdrawn_tag,
+                        suppressed_tag(m),
+                        m.package_name.to_string().style(styles.package),
+                        m.installed_version,
+                        m.vulnerability
+                            .severity_label()
+                            .style(*styles.severity_label(&m.vulnerability)),
+                        dep_type.style(styles.dimmed)
+                    )
+                });
+                writeln!(output, "{line}")?;
             }
             writeln!(output)?;
         } else {
             writeln!(output, "---------------")?;
             writeln!(output)?;
 
-            for (i, m) in report.matches.iter().enumerate() {
+            for (i, m) in report.matches_for_display().enumerate() {
                 let source_tag = if let Some(source) = &m.vulnerability.source {
                     format!(" [source: {source}]")
                 } else {
                     String::new()
                 };
 
-                let withdrawn_tag = if m.vulnerability.withdrawn.is_some() {
-                    format!(" {}", "(WITHDRAWN)".style(styles.withdrawn_tag))
-                } else {
-                    String::new()
-                };
-
                 let dep_type = dep_type_label(m, report, true);
 
-                writeln!(
-                    output,
-                    " {}. {}{}{}  {} v{}  [{}] {}{}",
-                    i + 1,
-                    m.vulnerability.id.style(styles.vuln_id),
-                    withdrawn_tag,
-                    suppressed_tag(m, styles),
-                    m.package_name.to_string().style(styles.package),
-                    m.installed_version,
-                    m.vulnerability
-                        .severity_label()
-                        .style(*styles.severity_label(&m.vulnerability)),
-                    dep_type.style(styles.dimmed),
-                    source_tag
-                )?;
+                let heading = style_finding(m, styles, |styles| {
+                    let withdrawn_tag = if m.vulnerability.withdrawn.is_some() {
+                        format!(" {}", "(WITHDRAWN)".style(styles.withdrawn_tag))
+                    } else {
+                        String::new()
+                    };
+                    format!(
+                        " {}. {}{}{}  {} v{}  [{}] {}{}",
+                        i + 1,
+                        m.vulnerability.id.style(styles.vuln_id),
+                        withdrawn_tag,
+                        suppressed_tag(m),
+                        m.package_name.to_string().style(styles.package),
+                        m.installed_version,
+                        m.vulnerability
+                            .severity_label()
+                            .style(*styles.severity_label(&m.vulnerability)),
+                        dep_type.style(styles.dimmed),
+                        source_tag
+                    )
+                });
+                writeln!(output, "{heading}")?;
 
                 writeln!(output, "    {}", m.vulnerability.summary)?;
                 if let Some(description) = &m.vulnerability.description {
@@ -845,6 +868,90 @@ mod tests {
                 output.contains("GHSA-test-1234"),
                 "finding dropped for {detail:?}/{display:?}: {output}"
             );
+        }
+    }
+
+    const LIST_ARMS: [(DetailLevel, DisplayMode); 3] = [
+        (DetailLevel::Compact, DisplayMode::Table),
+        (DetailLevel::Compact, DisplayMode::Text),
+        (DetailLevel::Detailed, DisplayMode::Text),
+    ];
+
+    #[test]
+    fn test_suppressed_findings_are_listed_after_active_ones() {
+        use crate::vulnerability::database::SuppressionReason;
+        // `matches` holds the HIGH finding first, as the matcher sorts it.
+        let mut report = create_test_report_with_extras();
+        report.matches.first_mut().unwrap().suppressed = Some(SuppressionReason::IgnoredId);
+
+        for (detail, display) in LIST_ARMS {
+            let output =
+                generate_human_report(&report, detail, display, &OutputStyles::default()).unwrap();
+            let active = output.find("GHSA-trans-5678").unwrap();
+            let suppressed = output.find("GHSA-test-1234").unwrap();
+            assert!(
+                active < suppressed,
+                "suppressed HIGH above active MEDIUM for {detail:?}/{display:?}: {output}"
+            );
+            if detail == DetailLevel::Detailed {
+                assert!(output.contains(" 1. GHSA-trans-5678"), "{output}");
+                assert!(output.contains(" 2. GHSA-test-1234"), "{output}");
+            }
+        }
+    }
+
+    /// Text inside and outside the dimmed spans of `line`.
+    fn split_dimmed(line: &str) -> (String, String) {
+        let mut inside = String::new();
+        let mut parts = line.split("\x1b[2m");
+        let mut outside = parts.next().unwrap().to_string();
+        for part in parts {
+            let (dimmed, rest) = part.split_once("\x1b[0m").unwrap();
+            inside.push_str(dimmed);
+            outside.push_str(rest);
+        }
+        (inside, outside)
+    }
+
+    #[test]
+    fn test_suppressed_finding_line_is_dimmed_as_a_whole() {
+        use crate::vulnerability::database::SuppressionReason;
+        let styles = OutputStyles::colorized();
+
+        for suppressed_id in ["GHSA-critical", "MAL-2026-0001"] {
+            let mut report = create_test_report_with_extras();
+            let first = report.matches.first_mut().unwrap();
+            first.suppressed = Some(SuppressionReason::IgnoredId);
+            first.vulnerability.id = suppressed_id.to_string();
+            first.vulnerability.severity = Severity::Critical;
+            first.vulnerability.withdrawn = Some(chrono::Utc::now());
+            first.vulnerability.source = Some("osv".to_string());
+
+            for (detail, display) in LIST_ARMS {
+                let output = generate_human_report(&report, detail, display, &styles).unwrap();
+                let line_with = |id: &str| output.lines().find(|line| line.contains(id)).unwrap();
+
+                let (inside, outside) = split_dimmed(line_with(suppressed_id));
+                assert!(
+                    !inside.contains('\x1b'),
+                    "styles left under the dimming for {detail:?}/{display:?}: {inside:?}"
+                );
+                assert!(
+                    outside.chars().all(|c| c == ' ' || c == '│'),
+                    "text outside the dimming for {detail:?}/{display:?}: {outside:?}"
+                );
+
+                // The active finding keeps its colors.
+                let active = line_with("GHSA-trans-5678");
+                assert!(active.contains(&"GHSA-trans-5678".style(styles.vuln_id).to_string()));
+                assert!(active.contains(&"MEDIUM".style(styles.medium).to_string()));
+                assert!(active.contains(&"transitive-package".style(styles.package).to_string()));
+
+                // Only the heading is dimmed, not the text under it.
+                if detail == DetailLevel::Detailed {
+                    assert!(output.contains("\n    Direct vulnerability\n"), "{output}");
+                }
+            }
         }
     }
 
