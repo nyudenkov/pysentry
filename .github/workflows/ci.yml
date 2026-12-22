@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
     paths-ignore:
       - "**.md"
       - "LICENSE"
@@ -23,10 +23,19 @@ on:
       - ".github/FUNDING.yml"
       - ".pre-commit-hooks.yaml"
 
+# A new push to a PR cancels its previous run. Pushes to main and dev each run to the end.
+# A push to a draft skips every job, so it must not cancel a run that has real results.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event.pull_request.draft != true }}
+
 env:
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: 1
 
+# macOS runners are scarce: the account gets 5 at a time, and GitHub cancels a job that
+# waits too long for one. So macOS runs all Rust checks in one job, tests the bindings on
+# the oldest and newest Python only, and is skipped on pushes to dev.
 jobs:
   fmt:
     name: Format Check
@@ -46,8 +55,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     if: github.event.pull_request.draft == false || github.event_name != 'pull_request'
     strategy:
+      fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
     steps:
       - uses: actions/checkout@v4
 
@@ -78,97 +88,18 @@ jobs:
           key: ${{ runner.os }}-cargo-clippy-${{ hashFiles('**/Cargo.lock') }}
           restore-keys: |
             ${{ runner.os }}-cargo-clippy-
-            ${{ runner.os }}-cargo-build-
 
       - name: Run clippy
         run: cargo clippy --all-targets --all-features -- -D warnings
-
-  check:
-    name: Check
-    runs-on: ${{ matrix.os }}
-    if: github.event.pull_request.draft == false || github.event_name != 'pull_request'
-    strategy:
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Install system dependencies (Ubuntu)
-        if: matrix.os == 'ubuntu-latest'
-        run: sudo apt-get update && sudo apt-get install -y libssl-dev pkg-config
-
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Cache cargo registry
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-          key: ${{ runner.os }}-cargo-registry-${{ hashFiles('**/Cargo.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-cargo-registry-
-
-      - name: Cache cargo build
-        uses: actions/cache@v4
-        with:
-          path: target
-          key: ${{ runner.os }}-cargo-check-${{ hashFiles('**/Cargo.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-cargo-check-
-            ${{ runner.os }}-cargo-build-
-
-      - name: Check compilation
-        run: cargo check --all-targets --all-features
-
-  build:
-    name: Build
-    runs-on: ${{ matrix.os }}
-    if: github.event.pull_request.draft == false || github.event_name != 'pull_request'
-    strategy:
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Install system dependencies (Ubuntu)
-        if: matrix.os == 'ubuntu-latest'
-        run: sudo apt-get update && sudo apt-get install -y libssl-dev pkg-config
-
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Cache cargo registry
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-          key: ${{ runner.os }}-cargo-registry-${{ hashFiles('**/Cargo.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-cargo-registry-
-
-      - name: Cache cargo build
-        uses: actions/cache@v4
-        with:
-          path: target
-          key: ${{ runner.os }}-cargo-build-${{ hashFiles('**/Cargo.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-cargo-build-
-
-      - name: Build
-        run: cargo build --verbose
 
   test-debug:
     name: Test (Debug)
     runs-on: ${{ matrix.os }}
     if: github.event.pull_request.draft == false || github.event_name != 'pull_request'
     strategy:
+      fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
     steps:
       - uses: actions/checkout@v4
 
@@ -197,7 +128,6 @@ jobs:
           key: ${{ runner.os }}-cargo-test-debug-${{ hashFiles('**/Cargo.lock') }}
           restore-keys: |
             ${{ runner.os }}-cargo-test-debug-
-            ${{ runner.os }}-cargo-build-
 
       - name: Run tests
         run: cargo test --verbose
@@ -207,8 +137,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     if: github.event.pull_request.draft == false || github.event_name != 'pull_request'
     strategy:
+      fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
     steps:
       - uses: actions/checkout@v4
 
@@ -237,9 +168,44 @@ jobs:
           key: ${{ runner.os }}-cargo-test-release-${{ hashFiles('**/Cargo.lock') }}
           restore-keys: |
             ${{ runner.os }}-cargo-test-release-
-            ${{ runner.os }}-cargo-build-
 
       - name: Run tests with release profile
+        run: cargo test --release --verbose
+
+  macos:
+    name: Clippy and Tests (macos-latest)
+    runs-on: macos-latest
+    if: (github.event.pull_request.draft == false || github.event_name != 'pull_request') && github.ref != 'refs/heads/dev'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            target
+          key: ${{ runner.os }}-cargo-checks-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-checks-
+
+      - name: Run clippy
+        run: cargo clippy --all-targets --all-features -- -D warnings
+
+      # !cancelled(): one run reports every failure, so a fix costs one macOS runner, not three
+      - name: Run tests
+        if: ${{ !cancelled() }}
+        run: cargo test --verbose
+
+      - name: Run tests with release profile
+        if: ${{ !cancelled() }}
         run: cargo test --release --verbose
 
   python-bindings:
@@ -247,9 +213,15 @@ jobs:
     runs-on: ${{ matrix.os }}
     if: github.event.pull_request.draft == false || github.event_name != 'pull_request'
     strategy:
+      fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: ${{ fromJSON(github.ref == 'refs/heads/dev' && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest", "windows-latest", "macos-latest"]') }}
         python-version: ["3.10", "3.11", "3.12", "3.13", "3.14", "3.15"]
+        exclude:
+          - { os: macos-latest, python-version: "3.11" }
+          - { os: macos-latest, python-version: "3.12" }
+          - { os: macos-latest, python-version: "3.13" }
+          - { os: macos-latest, python-version: "3.14" }
 
     steps:
       - uses: actions/checkout@v4
@@ -282,8 +254,9 @@ jobs:
       - name: Build Python wheel
         run: maturin build --features python
 
+      # --no-index: when PyPI has the same version, pip may take that wheel over the built one
       - name: Install built wheel
-        run: pip install --find-links target/wheels pysentry-rs
+        run: pip install --no-index --find-links target/wheels pysentry-rs
 
       - name: Test Python bindings
         run: python -c "import pysentry; print('Python bindings work!')"

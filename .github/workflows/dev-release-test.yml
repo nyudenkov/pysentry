@@ -112,11 +112,22 @@ jobs:
             target: x86_64-apple-darwin
           - os: macos-latest
             target: aarch64-apple-darwin
-        python:
-          # No 3.13t: PyO3 free-threaded support requires CPython 3.14+. maturin
-          # fails on 3.13t with "Free-threaded Python interpreter is only supported
-          # on 3.14 and later." Keep in sync with release.yml.
-          ["3.10", "3.11", "3.12", "3.13", "3.14", "3.14t", "3.15", "3.15t"]
+    env:
+      # One job per platform builds all versions. A job per version needed 16 macOS runners,
+      # and GitHub cancels a job that waits too long for one.
+      #
+      # No 3.13t: PyO3 free-threaded support requires CPython 3.14+. maturin
+      # fails on 3.13t with "Free-threaded Python interpreter is only supported
+      # on 3.14 and later." Keep in sync with release.yml.
+      PYTHON_VERSIONS: |
+        3.10
+        3.11
+        3.12
+        3.13
+        3.14
+        3.14t
+        3.15
+        3.15t
     steps:
       - uses: actions/checkout@v4
 
@@ -127,7 +138,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
-          python-version: ${{ matrix.python }}
+          python-version: ${{ env.PYTHON_VERSIONS }}
           allow-prereleases: true
 
       - name: Install Rust
@@ -147,7 +158,7 @@ jobs:
         uses: PyO3/maturin-action@v1.49.4
         with:
           command: build
-          args: --release --features python --out dist -i ${{ matrix.python }}
+          args: --release --features python --out dist -i ${{ env.PYTHON_VERSIONS }}
           sccache: "true"
           manylinux: ${{ steps.manylinux.outputs.version || 'auto' }}
           target: ${{ matrix.osarch.target }}
@@ -155,7 +166,7 @@ jobs:
       - name: Upload wheels
         uses: actions/upload-artifact@v4
         with:
-          name: wheels-${{ matrix.osarch.os }}-${{ matrix.osarch.target }}-${{ matrix.python }}
+          name: wheels-${{ matrix.osarch.os }}-${{ matrix.osarch.target }}
           path: dist/*.whl
           retention-days: 7
 
