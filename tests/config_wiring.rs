@@ -58,6 +58,11 @@ fn every_config_field_reaches_effective_settings() {
         SeverityLevel::Critical,
         "defaults.fail_on: {WIRING}"
     );
+    // fail_on_unknown = false surfaces as no_fail_on_unknown = true.
+    assert!(
+        merged.no_fail_on_unknown,
+        "defaults.fail_on_unknown: {WIRING}"
+    );
     // scope = "main" surfaces as exclude_extra = true.
     assert!(merged.exclude_extra, "defaults.scope: {WIRING}");
     assert!(merged.direct_only, "defaults.direct_only: {WIRING}");

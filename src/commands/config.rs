@@ -101,6 +101,10 @@ pub async fn config_show(args: &ConfigShowArgs) -> Result<()> {
         println!("  Version: {}", config_loader.config.version);
         println!("  Format: {}", config_loader.config.defaults.format);
         println!("  Fail on: {}", config_loader.config.defaults.fail_on);
+        println!(
+            "  Fail on unknown: {}",
+            config_loader.config.defaults.fail_on_unknown
+        );
         println!("  Scope: {}", config_loader.config.defaults.scope);
         println!(
             "  Direct only: {}",

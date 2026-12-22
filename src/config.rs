@@ -71,6 +71,11 @@ pub struct DefaultConfig {
     #[serde(default = "default_fail_on")]
     pub fail_on: String,
 
+    /// Fail on findings whose severity is unknown. Default `true`. `false` still reports
+    /// them; it only takes them out of the exit condition.
+    #[serde(default = "default_fail_on_unknown")]
+    pub fail_on_unknown: bool,
+
     #[serde(default = "default_scope")]
     pub scope: String,
 
@@ -734,6 +739,7 @@ impl Default for DefaultConfig {
         Self {
             format: default_format(),
             fail_on: default_fail_on(),
+            fail_on_unknown: default_fail_on_unknown(),
             scope: default_scope(),
             direct_only: false,
             detailed: false,
@@ -813,6 +819,9 @@ fn default_format() -> String {
 }
 fn default_fail_on() -> String {
     "medium".to_string()
+}
+fn default_fail_on_unknown() -> bool {
+    true
 }
 fn default_scope() -> String {
     "all".to_string()

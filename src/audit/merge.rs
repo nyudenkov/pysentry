@@ -40,6 +40,10 @@ impl AuditArgs {
             };
         }
 
+        if !self.no_fail_on_unknown && !config.defaults.fail_on_unknown {
+            merged.no_fail_on_unknown = true;
+        }
+
         if !self.exclude_extra && config.defaults.scope == "main" {
             merged.exclude_extra = true;
         }
@@ -460,6 +464,30 @@ mod tests {
         let config = crate::config::Config::default(); // fail_on_partial = true
         let merged = args.merge_with_config(&config);
         assert!(merged.no_fail_on_partial);
+    }
+
+    #[test]
+    fn test_fail_on_unknown_relaxed_by_either_cli_or_config() {
+        for (cli_flag, config_value, expected_no_fail) in [
+            (false, true, false),
+            (true, true, true),
+            (false, false, true),
+            (true, false, true),
+        ] {
+            let args = if cli_flag {
+                parse_audit_args(&["--no-fail-on-unknown", "."])
+            } else {
+                parse_audit_args(&["."])
+            };
+            let mut config = crate::config::Config::default();
+            assert!(config.defaults.fail_on_unknown, "strict by default");
+            config.defaults.fail_on_unknown = config_value;
+            assert_eq!(
+                args.merge_with_config(&config).no_fail_on_unknown,
+                expected_no_fail,
+                "cli_flag={cli_flag} config={config_value}"
+            );
+        }
     }
 
     #[test]

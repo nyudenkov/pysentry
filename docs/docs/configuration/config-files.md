@@ -139,6 +139,7 @@ quiet = false
 |--------|------|-------------|---------|
 | `format` | string | Output format: `human`, `json`, `sarif`, `markdown` | `human` |
 | `fail_on` | string | Minimum severity to cause non-zero exit | `medium` |
+| `fail_on_unknown` | bool | Fail on vulnerabilities with unknown severity, whatever `fail_on` is. Set `false` (or pass `--no-fail-on-unknown`) to keep them in the report without failing the run. Since v0.5.1 | `true` |
 | `scope` | string | Dependency scope: `all` or `main` | `all` |
 | `groups` | array | Audit only the named dependency group(s) plus main dependencies. Requires a lock file. Conflicts with `scope = "main"` | `[]` |
 | `include_scripts` | bool | Also scan PEP 723 Python scripts found under the project directory | `false` |
@@ -148,6 +149,10 @@ quiet = false
 | `display` | string | Output display style for compact mode: `text` or `table` | `table` |
 | `include_withdrawn` | bool | Include withdrawn vulnerabilities in results | `false` |
 | `no_ci_detect` | bool | Disable automatic CI environment detection | `false` |
+
+:::warning
+A finding has unknown severity when no source gives it a CVSS score. PyPI never provides one, so with `enabled = ["pypi"]` alone, `fail_on_unknown = false` stops every vulnerability from failing the run.
+:::
 
 :::note
 Human output is **compact by default** (since v0.5.0): a summary plus a one-line table row per finding (including its severity level). Set `detailed = true` (or pass `--detailed`) for full descriptions, numeric CVSS scores, and references. `compact` and `detailed` are mutually exclusive — setting both to `true` in your configuration file causes a validation error.

@@ -265,6 +265,8 @@ pysentry-rs --no-fail-on-unknown
 pysentry-rs --fail-on high --no-fail-on-unknown
 ```
 
+To set this in a configuration file, use [`fail_on_unknown = false`](./configuration/config-files.md#defaults) (since v0.5.1).
+
 ### Why are some vulnerabilities showing UNKNOWN?
 
 This typically happens with:

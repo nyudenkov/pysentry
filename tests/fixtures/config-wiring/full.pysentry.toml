@@ -14,6 +14,7 @@ version = 1
 [defaults]
 format = "json"             # default: human
 fail_on = "critical"        # default: medium
+fail_on_unknown = false     # default: true
 scope = "main"              # default: all
 direct_only = true          # default: false
 detailed = true             # default: false (compact stays false — mutually exclusive)
