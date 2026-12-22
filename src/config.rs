@@ -72,7 +72,7 @@ pub struct DefaultConfig {
     pub fail_on: String,
 
     /// Fail on findings whose severity is unknown. Default `true`. `false` still reports
-    /// them; it only takes them out of the exit condition.
+    /// them; it only takes them out of the exit condition. Malware fails anyway.
     #[serde(default = "default_fail_on_unknown")]
     pub fail_on_unknown: bool,
 

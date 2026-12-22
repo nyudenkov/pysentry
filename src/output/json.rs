@@ -16,7 +16,14 @@ pub(crate) fn generate_json_report(
         total_packages: summary.total_packages_scanned,
         vulnerable_packages: summary.vulnerable_packages,
         total_vulnerabilities: summary.total_vulnerabilities,
-        vulnerabilities: &report.matches,
+        vulnerabilities: report
+            .matches
+            .iter()
+            .map(|finding| FindingView {
+                finding,
+                malware: finding.vulnerability.is_malware(),
+            })
+            .collect(),
         fix_suggestions: &report.fix_analysis.fix_suggestions,
         warnings: &report.warnings,
         maintenance_issues: &report.maintenance_issues,
@@ -25,9 +32,11 @@ pub(crate) fn generate_json_report(
         failing: report
             .fail_summary
             .as_ref()
-            .map(|(count, threshold)| FailingView {
-                count: *count,
-                threshold,
+            .map(|fail_summary| FailingView {
+                count: fail_summary.total(),
+                unknown_count: fail_summary.unknown,
+                malware_count: fail_summary.malware,
+                threshold: &fail_summary.threshold,
             }),
     };
     Ok(serde_json::to_string_pretty(&view)?)
@@ -45,7 +54,7 @@ struct JsonReportView<'a> {
     total_packages: usize,
     vulnerable_packages: usize,
     total_vulnerabilities: usize,
-    vulnerabilities: &'a [VulnerabilityMatch],
+    vulnerabilities: Vec<FindingView<'a>>,
     fix_suggestions: &'a [FixSuggestion],
     warnings: &'a [String],
     maintenance_issues: &'a [MaintenanceIssue],
@@ -53,15 +62,28 @@ struct JsonReportView<'a> {
     partial: bool,
     /// Names of the sources that failed to fetch (empty on a full scan).
     failed_sources: &'a [String],
-    /// Why the run exits non-zero on vulnerabilities: how many findings met the `fail_on`
-    /// threshold, and the threshold itself. `null` when nothing triggered the exit condition.
+    /// Why the run exits non-zero on vulnerabilities. `null` when nothing triggered the exit
+    /// condition.
     failing: Option<FailingView<'a>>,
+}
+
+/// A finding plus the flag the other formats show as MALWARE; `severity` stays as reported.
+#[derive(Serialize)]
+struct FindingView<'a> {
+    #[serde(flatten)]
+    finding: &'a VulnerabilityMatch,
+    malware: bool,
 }
 
 /// The vulnerability exit reason surfaced to machine consumers (mirrors the human "FAILING" line).
 #[derive(Serialize)]
 struct FailingView<'a> {
+    /// Every finding that fails the run, the two counts below included.
     count: usize,
+    /// Of `count`, the findings that fail for their unknown severity, not for `threshold`.
+    unknown_count: usize,
+    /// Of `count`, the malware findings: these fail whatever the policy is.
+    malware_count: usize,
     threshold: &'a str,
 }
 
@@ -237,10 +259,18 @@ mod tests {
 
     #[test]
     fn test_json_failing_reason_surfaced() {
-        let report = create_test_report().with_fail_summary(Some((2, "high".to_string())));
+        let report =
+            create_test_report().with_fail_summary(Some(crate::output::model::FailSummary {
+                at_threshold: 2,
+                unknown: 3,
+                malware: 4,
+                threshold: "high".to_string(),
+            }));
         let output = generate_json_report(&report).unwrap();
         let json: serde_json::Value = serde_json::from_str(&output).unwrap();
-        assert_eq!(json["failing"]["count"], 2);
+        assert_eq!(json["failing"]["count"], 9);
+        assert_eq!(json["failing"]["unknown_count"], 3);
+        assert_eq!(json["failing"]["malware_count"], 4);
         assert_eq!(json["failing"]["threshold"], "high");
     }
 

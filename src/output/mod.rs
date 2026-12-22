@@ -97,4 +97,89 @@ mod tests {
         .unwrap();
         assert!(markdown_output.contains("# 🛡️ pysentry report"));
     }
+
+    // The listed ID is not a MAL- one and the level is HIGH, so only the label and the link
+    // tell the reader that this package is malware.
+    #[test]
+    fn test_malware_is_labelled_in_every_format() {
+        let render = |report: &AuditReport, format, detail_level, display_mode| {
+            generate_report(
+                report,
+                format,
+                None,
+                detail_level,
+                display_mode,
+                &OutputStyles::default(),
+            )
+            .unwrap()
+        };
+        let mut report = create_test_report();
+        report.matches[0].vulnerability.aliases = vec!["MAL-2026-4174".to_string()];
+        let link = "https://osv.dev/vulnerability/MAL-2026-4174";
+
+        for (detail_level, display_mode) in [
+            (DetailLevel::Compact, DisplayMode::Table),
+            (DetailLevel::Compact, DisplayMode::Text),
+            (DetailLevel::Detailed, DisplayMode::Table),
+        ] {
+            let human = render(&report, AuditFormat::Human, detail_level, display_mode);
+            assert!(human.contains("SEVERITY:  1 MALWARE\n"), "{human}");
+            assert!(
+                human.contains(&format!("MALWARE: test-package 1.0.0 — {link}")),
+                "{human}"
+            );
+            assert!(!human.contains("HIGH"), "{human}");
+        }
+        for markdown in [
+            render(
+                &report,
+                AuditFormat::Markdown,
+                DetailLevel::Compact,
+                DisplayMode::Table,
+            ),
+            markdown::generate_markdown_summary(&report).unwrap(),
+        ] {
+            assert!(
+                markdown.contains(&format!("**MALWARE:** `test-package` 1.0.0 — {link}")),
+                "{markdown}"
+            );
+            assert!(!markdown.contains("HIGH"), "{markdown}");
+        }
+
+        let parse = |format| -> serde_json::Value {
+            serde_json::from_str(&render(
+                &report,
+                format,
+                DetailLevel::Compact,
+                DisplayMode::Table,
+            ))
+            .unwrap()
+        };
+        let json = parse(AuditFormat::Json);
+        assert_eq!(json["vulnerabilities"][0]["malware"], true);
+        assert_eq!(json["vulnerabilities"][0]["severity"], "high");
+        let sarif = parse(AuditFormat::Sarif);
+        let run = &sarif["runs"][0];
+        let rule = &run["tool"]["driver"]["rules"][0];
+        assert_eq!(run["results"][0]["level"], "error");
+        assert_eq!(rule["properties"]["security-severity"], "10.0");
+        assert!(rule["properties"]["tags"]
+            .as_array()
+            .unwrap()
+            .contains(&"malware".into()));
+
+        // An ignored finding keeps the label but is not called out with a link.
+        report.matches[0].suppressed =
+            Some(crate::vulnerability::database::SuppressionReason::IgnoredPackage);
+        let human = render(
+            &report,
+            AuditFormat::Human,
+            DetailLevel::Compact,
+            DisplayMode::Table,
+        );
+        assert!(
+            human.contains("MALWARE") && !human.contains(link),
+            "{human}"
+        );
+    }
 }

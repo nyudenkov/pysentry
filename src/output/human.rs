@@ -122,9 +122,14 @@ pub(crate) fn generate_human_report(
     )?;
     writeln!(output)?;
 
-    if !summary.severity_counts.is_empty() {
+    if !report.matches.is_empty() {
         write!(output, "{}: ", "SEVERITY".style(styles.header))?;
         let mut first = true;
+        if summary.malware > 0 {
+            let text = format!("{} MALWARE", summary.malware);
+            write!(output, " {}", text.style(styles.critical_bg))?;
+            first = false;
+        }
         for severity in [
             Severity::Critical,
             Severity::High,
@@ -189,17 +194,27 @@ pub(crate) fn generate_human_report(
         writeln!(output)?;
     }
 
-    if let Some((failing, ref threshold)) = report.fail_summary {
-        if failing > 0 {
+    if let Some(fail_summary) = &report.fail_summary {
+        writeln!(
+            output,
+            "{}: {} — exit non-zero",
+            "FAILING".style(styles.header),
+            fail_summary.reason('\'')
+        )?;
+        writeln!(output)?;
+    }
+
+    let malware_records = report.malware_records();
+    if !malware_records.is_empty() {
+        for (package, version, url) in malware_records {
             writeln!(
                 output,
-                "{}: {} at or above '{}' — exit non-zero",
-                "FAILING".style(styles.header),
-                count_noun(failing, "finding", "findings"),
-                threshold
+                "{}: {} {version} — {url}",
+                "MALWARE".style(styles.critical_bg),
+                package.style(styles.package)
             )?;
-            writeln!(output)?;
         }
+        writeln!(output)?;
     }
 
     if !report.failed_sources.is_empty() {
@@ -242,7 +257,7 @@ pub(crate) fn generate_human_report(
                 id_w = id_w.max(id_len);
                 pkg_w = pkg_w.max(m.package_name.to_string().chars().count());
                 ver_w = ver_w.max(format!("v{}", m.installed_version).chars().count());
-                sev_w = sev_w.max(m.vulnerability.severity.to_string().chars().count());
+                sev_w = sev_w.max(m.vulnerability.severity_label().chars().count());
             }
             let type_budget =
                 type_column_budget(get_terminal_width(), id_w + pkg_w + ver_w + sev_w, 5);
@@ -268,9 +283,8 @@ pub(crate) fn generate_human_report(
                     m.package_name.to_string().style(styles.package).to_string(),
                     format!("v{}", m.installed_version),
                     m.vulnerability
-                        .severity
-                        .to_string()
-                        .style(*styles.severity(&m.vulnerability.severity))
+                        .severity_label()
+                        .style(*styles.severity_label(&m.vulnerability))
                         .to_string(),
                     truncate_cell(&dep_type, type_budget)
                         .style(styles.dimmed)
@@ -297,9 +311,8 @@ pub(crate) fn generate_human_report(
                     m.package_name.to_string().style(styles.package),
                     m.installed_version,
                     m.vulnerability
-                        .severity
-                        .to_string()
-                        .style(*styles.severity(&m.vulnerability.severity)),
+                        .severity_label()
+                        .style(*styles.severity_label(&m.vulnerability)),
                     dep_type.style(styles.dimmed)
                 )?;
             }
@@ -333,9 +346,8 @@ pub(crate) fn generate_human_report(
                     m.package_name.to_string().style(styles.package),
                     m.installed_version,
                     m.vulnerability
-                        .severity
-                        .to_string()
-                        .style(*styles.severity(&m.vulnerability.severity)),
+                        .severity_label()
+                        .style(*styles.severity_label(&m.vulnerability)),
                     dep_type.style(styles.dimmed),
                     source_tag
                 )?;
@@ -1559,20 +1571,34 @@ mod tests {
 
     #[test]
     fn test_why_it_failed_line() {
-        let report = create_test_report().with_fail_summary(Some((3, "medium".to_string())));
-        let output = generate_human_report(
-            &report,
-            DetailLevel::Compact,
-            DisplayMode::Table,
-            &OutputStyles::default(),
-        )
-        .unwrap();
+        for (at_threshold, unknown, malware, expected) in [
+            (3, 0, 0, "FAILING: 3 findings at or above 'medium' — exit"),
+            (0, 1, 0, "FAILING: 1 finding with unknown severity — exit"),
+            (0, 0, 2, "FAILING: 2 malware findings — exit"),
+            (
+                1,
+                2,
+                1,
+                "FAILING: 1 finding at or above 'medium', 2 with unknown severity, 1 malware — exit",
+            ),
+        ] {
+            let report =
+                create_test_report().with_fail_summary(Some(crate::output::model::FailSummary {
+                    at_threshold,
+                    unknown,
+                    malware,
+                    threshold: "medium".to_string(),
+                }));
+            let output = generate_human_report(
+                &report,
+                DetailLevel::Compact,
+                DisplayMode::Table,
+                &OutputStyles::default(),
+            )
+            .unwrap();
 
-        assert!(output.contains("FAILING"), "output: {output}");
-        assert!(
-            output.contains("3 findings at or above 'medium'"),
-            "output: {output}"
-        );
+            assert!(output.contains(expected), "output: {output}");
+        }
     }
 
     #[test]

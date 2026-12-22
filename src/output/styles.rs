@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 
 use crate::maintenance::MaintenanceIssueType;
-use crate::vulnerability::database::Severity;
+use crate::vulnerability::database::{Severity, Vulnerability};
 use owo_colors::Style;
 use terminal_size::{terminal_size, Width};
 
@@ -86,6 +86,15 @@ impl OutputStyles {
         }
     }
 
+    /// Returns the style for [`Vulnerability::severity_label`].
+    pub fn severity_label(&self, vulnerability: &Vulnerability) -> &Style {
+        if vulnerability.is_malware() {
+            &self.critical_bg
+        } else {
+            self.severity(&vulnerability.severity)
+        }
+    }
+
     /// Returns the style for maintenance issue type labels.
     pub fn maintenance(&self, t: &MaintenanceIssueType) -> &Style {
         match t {
@@ -113,6 +122,8 @@ pub fn severity_icon(s: &Severity) -> &'static str {
         Severity::Unknown => "⚪",
     }
 }
+
+pub const MALWARE_ICON: &str = "☣️";
 
 /// Emoji icon for a maintenance issue type.
 pub fn maintenance_icon(t: &MaintenanceIssueType) -> &'static str {

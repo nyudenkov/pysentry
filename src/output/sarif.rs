@@ -468,6 +468,7 @@ impl SarifGenerator {
 
             // Use actual CVSS score for GitHub security-severity when available
             let security_severity = match m.vulnerability.cvss_score {
+                _ if m.vulnerability.is_malware() => "10.0".to_string(),
                 Some(cvss) => format!("{cvss:.1}"),
                 None => Self::get_security_severity_score(m.vulnerability.severity).to_string(),
             };
@@ -487,6 +488,9 @@ impl SarifGenerator {
             }
             if m.vulnerability.withdrawn.is_some() {
                 tags.push("withdrawn".to_string());
+            }
+            if m.vulnerability.is_malware() {
+                tags.push("malware".to_string());
             }
 
             let mut additional_properties: BTreeMap<String, Value> = BTreeMap::new();
@@ -554,7 +558,7 @@ impl SarifGenerator {
 
             let default_config = ReportingConfiguration::builder()
                 .level(json!(Self::severity_to_sarif_level(
-                    m.vulnerability.severity
+                    Self::effective_severity(&m.vulnerability)
                 )))
                 .build();
 
@@ -882,6 +886,16 @@ impl SarifGenerator {
             .cloned()
     }
 
+    /// SARIF has no level for malware, so it ranks as critical. The `severity` property keeps
+    /// the reported value.
+    fn effective_severity(vulnerability: &Vulnerability) -> Severity {
+        if vulnerability.is_malware() {
+            Severity::Critical
+        } else {
+            vulnerability.severity
+        }
+    }
+
     /// Convert severity to SARIF level string (used for ReportingConfiguration.level which is Value)
     fn severity_to_sarif_level(severity: Severity) -> &'static str {
         match severity {
@@ -988,7 +1002,9 @@ impl SarifGenerator {
             let mut result = SarifResult::builder()
                 .rule_id(m.vulnerability.id.clone())
                 .message(SarifMessage::builder().text(message_text).build())
-                .level(Self::severity_to_result_level(m.vulnerability.severity))
+                .level(Self::severity_to_result_level(Self::effective_severity(
+                    &m.vulnerability,
+                )))
                 .locations(locations)
                 .partial_fingerprints(fingerprints)
                 .properties(properties)

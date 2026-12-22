@@ -152,6 +152,8 @@ quiet = false
 
 :::warning
 A finding has unknown severity when no source gives it a CVSS score. PyPI never provides one, so with `enabled = ["pypi"]` alone, `fail_on_unknown = false` stops every vulnerability from failing the run.
+
+Malicious packages are the exception. A finding with a `MAL-` ID or alias is labelled `MALWARE` instead of a severity and always fails the run, whatever `fail_on`, `fail_on_unknown`, and `[groups.*]` say. Only `[ignore]` and the `--ignore*` flags can change that for a scanned package. Options that narrow the scan, such as `direct_only`, still leave packages out. Many of these records come only from OSV, so keep `osv` in `enabled`. A malicious release that no source lists under a `MAL-` ID is treated like any other finding.
 :::
 
 :::note

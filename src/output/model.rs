@@ -6,7 +6,7 @@ use crate::vulnerability::database::Severity;
 use crate::vulnerability::database::VulnerabilityMatch;
 use crate::vulnerability::matcher::{DatabaseStats, FixAnalysis, FixSuggestion};
 use chrono::{DateTime, Utc};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::OnceLock;
 
 /// Render the " (via a, b, +N more)" suffix naming the top-level deps a transitive finding
@@ -68,6 +68,57 @@ pub enum DisplayMode {
     Table,
 }
 
+/// Why the run exits non-zero on vulnerabilities. Each failing finding is counted once:
+/// malware always fails and unknown-severity findings fail on `fail_on_unknown`, so neither
+/// is counted as reaching the threshold.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FailSummary {
+    pub at_threshold: usize,
+    pub unknown: usize,
+    pub malware: usize,
+    /// `fail_on` level label. With `at_threshold == 0` nothing reached it: it is only the
+    /// configured level.
+    pub threshold: String,
+}
+
+impl FailSummary {
+    pub fn total(&self) -> usize {
+        self.at_threshold + self.unknown + self.malware
+    }
+
+    /// The reason text shared by the human and markdown reports; `quote` wraps the level.
+    /// Only the first part says "findings": "7 findings at or above 'high', 1 malware".
+    pub fn reason(&self, quote: char) -> String {
+        let noun = |count: usize| if count == 1 { "finding" } else { "findings" };
+        let mut parts: Vec<String> = Vec::new();
+        if self.at_threshold > 0 {
+            let count = self.at_threshold;
+            let threshold = &self.threshold;
+            parts.push(format!(
+                "{count} {} at or above {quote}{threshold}{quote}",
+                noun(count)
+            ));
+        }
+        if self.unknown > 0 {
+            let count = self.unknown;
+            parts.push(if parts.is_empty() {
+                format!("{count} {} with unknown severity", noun(count))
+            } else {
+                format!("{count} with unknown severity")
+            });
+        }
+        if self.malware > 0 {
+            let count = self.malware;
+            parts.push(if parts.is_empty() {
+                format!("{count} malware {}", noun(count))
+            } else {
+                format!("{count} malware")
+            });
+        }
+        parts.join(", ")
+    }
+}
+
 /// A complete audit report containing all findings
 #[derive(Debug)]
 pub struct AuditReport {
@@ -92,10 +143,9 @@ pub struct AuditReport {
     /// Vulnerability sources that failed to fetch. Non-empty means the scan is incomplete
     /// (partial): findings reflect only the sources that succeeded. Empty on a full scan.
     pub failed_sources: Vec<String>,
-    /// (failing-finding count, `fail_on` threshold label) when the run exits non-zero on
-    /// vulnerabilities. `None` means no vulnerability triggered the exit condition. Drives the
-    /// human "why it failed" line only — never serialized.
-    pub fail_summary: Option<(usize, String)>,
+    /// Set when the run exits non-zero on vulnerabilities. `None` means no vulnerability
+    /// triggered the exit condition.
+    pub fail_summary: Option<FailSummary>,
     cached_summary: OnceLock<AuditSummary>,
 }
 
@@ -149,10 +199,10 @@ impl AuditReport {
         self
     }
 
-    /// Record how many findings trigger the `fail_on` exit condition, and the threshold label,
-    /// for the human "why it failed" line. Pass `None` (or a zero count) when nothing fails.
+    /// Record which findings trigger the exit condition, for the "why it failed" line. Pass
+    /// `None` when nothing fails.
     #[must_use]
-    pub fn with_fail_summary(mut self, fail_summary: Option<(usize, String)>) -> Self {
+    pub fn with_fail_summary(mut self, fail_summary: Option<FailSummary>) -> Self {
         self.fail_summary = fail_summary;
         self
     }
@@ -195,14 +245,36 @@ impl AuditReport {
         !self.matches.is_empty()
     }
 
+    /// (package, version, OSV page) of every malware record behind an active finding, sorted
+    /// and without duplicates. Ignored findings are left out: the user already decided on them.
+    pub fn malware_records(&self) -> BTreeSet<(String, String, String)> {
+        self.matches
+            .iter()
+            .filter(|m| m.suppressed.is_none())
+            .filter_map(|m| {
+                let id = m.vulnerability.malware_id()?;
+                Some((
+                    m.package_name.to_string(),
+                    m.installed_version.to_string(),
+                    format!("https://osv.dev/vulnerability/{id}"),
+                ))
+            })
+            .collect()
+    }
+
     /// Get summary statistics (cached)
     pub fn summary(&self) -> &AuditSummary {
         self.cached_summary.get_or_init(|| {
             let mut severity_counts = BTreeMap::new();
+            let mut malware = 0;
             let mut package_counts = HashMap::new();
 
             for m in &self.matches {
-                *severity_counts.entry(m.vulnerability.severity).or_insert(0) += 1;
+                if m.vulnerability.is_malware() {
+                    malware += 1;
+                } else {
+                    *severity_counts.entry(m.vulnerability.severity).or_insert(0) += 1;
+                }
                 // Counted per pinned version, the same unit as `total_packages_scanned`.
                 *package_counts
                     .entry((m.package_name.clone(), m.installed_version.clone()))
@@ -214,6 +286,7 @@ impl AuditReport {
                 vulnerable_packages: package_counts.len(),
                 total_vulnerabilities: self.matches.len(),
                 severity_counts,
+                malware,
                 fixable_vulnerabilities: self.fix_analysis.fixable,
                 unfixable_vulnerabilities: self.fix_analysis.unfixable,
             }
@@ -227,7 +300,9 @@ pub struct AuditSummary {
     pub total_packages_scanned: usize,
     pub vulnerable_packages: usize,
     pub total_vulnerabilities: usize,
+    /// Findings per level, malware excluded: it is counted in `malware` whatever its level.
     pub severity_counts: BTreeMap<Severity, usize>,
+    pub malware: usize,
     pub fixable_vulnerabilities: usize,
     pub unfixable_vulnerabilities: usize,
 }

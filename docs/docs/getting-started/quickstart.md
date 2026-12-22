@@ -142,7 +142,7 @@ PySentry reports vulnerabilities with:
 - **Package name and version**: The affected dependency
 - **Dependency type**: `[direct]` or `[transitive]` tag on each vulnerability entry. For supported lock files, transitive findings can also show the top-level dependency that pulled them in, such as `(via requests)`
 - **Vulnerability ID**: CVE, GHSA, or PYSEC identifier
-- **Severity**: Critical, High, Medium, Low, or Unknown
+- **Severity**: Critical, High, Medium, Low, or Unknown. Malicious packages are labelled `MALWARE` instead
 - **Description**: Brief explanation of the vulnerability
 - **Fix version**: Recommended version to upgrade to (when available)
 - **Source file**: Which dependency file contains the vulnerable package
@@ -151,8 +151,8 @@ PySentry reports vulnerabilities with:
 
 | Code | Meaning |
 |------|---------|
-| 0 | No vulnerabilities found at or above the `--fail-on` threshold |
-| 1 | Vulnerabilities found at or above the `--fail-on` threshold |
+| 0 | No vulnerabilities that fail the run |
+| 1 | Vulnerabilities found at or above the `--fail-on` threshold, or with unknown severity (unless `--no-fail-on-unknown` or `fail_on_unknown = false`), or a malicious package with a `MAL-` ID |
 | 2 | Error: the audit did not complete (bad configuration, network failure, parse failure), or a partial scan under the default fail-closed policy |
 
 CI can rely on the distinction: `1` means "vulnerable", `2` means "the audit never ran or ran incompletely" — gate on any non-zero, or handle them separately. A partial scan (one source fetched, another failed) exits `2` by default; pass `--no-fail-on-partial` to continue on the sources that succeeded.

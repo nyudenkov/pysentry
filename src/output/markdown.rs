@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 
 use super::model::AuditReport;
-use super::styles::{maintenance_icon, severity_icon};
+use super::styles::{maintenance_icon, severity_icon, MALWARE_ICON};
 use crate::vulnerability::database::Severity;
 use std::fmt::Write;
 use tabled::{builder::Builder, settings::Style};
@@ -43,9 +43,12 @@ pub(crate) fn generate_markdown_report(
         writeln!(output)?;
     }
 
-    if !summary.severity_counts.is_empty() {
+    if !report.matches.is_empty() {
         writeln!(output, "## 🚨 Severity Breakdown")?;
         writeln!(output)?;
+        if summary.malware > 0 {
+            writeln!(output, "- {MALWARE_ICON} **MALWARE:** {}", summary.malware)?;
+        }
         for severity in [
             Severity::Critical,
             Severity::High,
@@ -83,17 +86,16 @@ pub(crate) fn generate_markdown_report(
         writeln!(output)?;
     }
 
-    if let Some((failing, ref threshold)) = report.fail_summary {
-        if failing > 0 {
-            writeln!(
-                output,
-                "❌ **{} at or above `{}` — exit non-zero**",
-                count_noun(failing, "finding", "findings"),
-                threshold
-            )?;
-            writeln!(output)?;
-        }
+    if let Some(fail_summary) = &report.fail_summary {
+        writeln!(
+            output,
+            "❌ **{} — exit non-zero**",
+            fail_summary.reason('`')
+        )?;
+        writeln!(output)?;
     }
+
+    write_malware_records(&mut output, report)?;
 
     if !report.warnings.is_empty() {
         writeln!(output, "## ⚠️ Warnings")?;
@@ -109,7 +111,11 @@ pub(crate) fn generate_markdown_report(
         writeln!(output)?;
 
         for (i, m) in report.matches.iter().enumerate() {
-            let icon = severity_icon(&m.vulnerability.severity);
+            let icon = if m.vulnerability.is_malware() {
+                MALWARE_ICON
+            } else {
+                severity_icon(&m.vulnerability.severity)
+            };
 
             let source_tag = if let Some(source) = &m.vulnerability.source {
                 format!(" *[source: {source}]*")
@@ -155,7 +161,11 @@ pub(crate) fn generate_markdown_report(
                 )
             };
             writeln!(output, "- **Dependency:** {dep_type}")?;
-            writeln!(output, "- **Severity:** {}", m.vulnerability.severity)?;
+            writeln!(
+                output,
+                "- **Severity:** {}",
+                m.vulnerability.severity_label()
+            )?;
 
             if let Some(cvss) = m.vulnerability.cvss_score {
                 let version_tag = m
@@ -312,6 +322,20 @@ fn count_noun(n: usize, singular: &str, plural: &str) -> String {
     format!("{n} {}", if n == 1 { singular } else { plural })
 }
 
+fn write_malware_records(output: &mut String, report: &AuditReport) -> std::fmt::Result {
+    let records = report.malware_records();
+    if records.is_empty() {
+        return Ok(());
+    }
+    for (package, version, url) in records {
+        writeln!(
+            output,
+            "- {MALWARE_ICON} **MALWARE:** `{package}` {version} — {url}"
+        )?;
+    }
+    writeln!(output)
+}
+
 /// A compact markdown summary for CI surfaces (e.g. a GitHub Actions step summary): the scan
 /// counts, policy/partial state, and a single findings table — no per-finding descriptions.
 /// The verbose per-finding view stays in [`generate_markdown_report`] and the SARIF upload.
@@ -336,8 +360,8 @@ pub(crate) fn generate_markdown_summary(
     )?;
     writeln!(output)?;
 
-    if !summary.severity_counts.is_empty() {
-        let breakdown = [
+    if !report.matches.is_empty() {
+        let levels = [
             Severity::Critical,
             Severity::High,
             Severity::Medium,
@@ -350,9 +374,14 @@ pub(crate) fn generate_markdown_summary(
                 .severity_counts
                 .get(s)
                 .map(|c| format!("{} {} {}", severity_icon(s), c, s))
-        })
-        .collect::<Vec<_>>()
-        .join(" · ");
+        });
+        let malware =
+            (summary.malware > 0).then(|| format!("{MALWARE_ICON} {} MALWARE", summary.malware));
+        let breakdown = malware
+            .into_iter()
+            .chain(levels)
+            .collect::<Vec<_>>()
+            .join(" · ");
         writeln!(output, "{breakdown}")?;
         writeln!(output)?;
     }
@@ -380,17 +409,16 @@ pub(crate) fn generate_markdown_summary(
         writeln!(output)?;
     }
 
-    if let Some((failing, ref threshold)) = report.fail_summary {
-        if failing > 0 {
-            writeln!(
-                output,
-                "❌ **{} at or above `{}` — exit non-zero**",
-                count_noun(failing, "finding", "findings"),
-                threshold
-            )?;
-            writeln!(output)?;
-        }
+    if let Some(fail_summary) = &report.fail_summary {
+        writeln!(
+            output,
+            "❌ **{} — exit non-zero**",
+            fail_summary.reason('`')
+        )?;
+        writeln!(output)?;
     }
+
+    write_malware_records(&mut output, report)?;
 
     if !report.failed_sources.is_empty() {
         writeln!(
@@ -436,7 +464,7 @@ pub(crate) fn generate_markdown_summary(
                 id,
                 m.package_name.to_string(),
                 format!("v{}", m.installed_version),
-                m.vulnerability.severity.to_string(),
+                m.vulnerability.severity_label(),
                 dep_type,
                 fix,
             ]);
@@ -468,6 +496,7 @@ mod tests {
     use crate::output::model::test_helpers::{
         create_test_report, create_test_report_with_extras, create_test_report_with_multiple_fixes,
     };
+    use crate::output::model::FailSummary;
 
     #[test]
     fn test_markdown_report_generation() {
@@ -493,12 +522,17 @@ mod tests {
     #[test]
     fn test_markdown_report_surfaces_failing_and_suppressed() {
         use crate::vulnerability::database::SuppressionReason;
-        let mut report = create_test_report().with_fail_summary(Some((2, "high".to_string())));
+        let mut report = create_test_report().with_fail_summary(Some(FailSummary {
+            at_threshold: 2,
+            unknown: 3,
+            malware: 1,
+            threshold: "high".to_string(),
+        }));
         report.matches.first_mut().unwrap().suppressed = Some(SuppressionReason::IgnoredPackage);
         let output = generate_markdown_report(&report).unwrap();
 
         assert!(
-            output.contains("2 findings at or above `high`"),
+            output.contains("2 findings at or above `high`, 3 with unknown severity, 1 malware"),
             "output: {output}"
         );
         assert!(
@@ -535,12 +569,17 @@ mod tests {
     #[test]
     fn test_markdown_summary_surfaces_failing_and_suppressed_state() {
         use crate::vulnerability::database::SuppressionReason;
-        let mut report = create_test_report().with_fail_summary(Some((2, "high".to_string())));
+        let mut report = create_test_report().with_fail_summary(Some(FailSummary {
+            at_threshold: 2,
+            unknown: 3,
+            malware: 1,
+            threshold: "high".to_string(),
+        }));
         report.matches.first_mut().unwrap().suppressed = Some(SuppressionReason::IgnoredPackage);
         let output = generate_markdown_summary(&report).unwrap();
 
         assert!(
-            output.contains("2 findings at or above `high`"),
+            output.contains("2 findings at or above `high`, 3 with unknown severity, 1 malware"),
             "output: {output}"
         );
         assert!(
