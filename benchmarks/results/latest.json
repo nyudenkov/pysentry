@@ -1,13 +1,13 @@
 {
   "system_info": {
-    "platform": "Linux-6.17.0-1022-azure-x86_64-with-glibc2.39",
-    "python_version": "3.11.16",
+    "platform": "Linux-7.0.0-1021-aws-x86_64-with-glibc2.43",
+    "python_version": "3.11.18",
     "cpu_count": 4,
-    "total_memory_gb": 15.613975524902344,
-    "available_memory_gb": 14.540771484375
+    "total_memory_gb": 15.33270263671875,
+    "available_memory_gb": 14.360992431640625
   },
   "tool_versions": {
-    "pysentry": "0.5.0",
+    "pysentry": "0.5.1",
     "pip-audit": "2.10.1"
   },
   "dataset_packages": {
@@ -26,18 +26,18 @@
       "cache_type": "cold",
       "command": "pysentry --format json --resolver uv --sources pypa --no-maintenance-check <path>",
       "metrics": {
-        "execution_time": 2.016685962677002,
-        "peak_memory_mb": 254.41796875,
-        "time_min": 1.9625720977783203,
-        "time_stdev": 0.1382487096333932,
-        "mem_min": 254.37890625,
-        "mem_stdev": 0.13288141594340797,
+        "execution_time": 1.808258056640625,
+        "peak_memory_mb": 292.09765625,
+        "time_min": 1.7406425476074219,
+        "time_stdev": 0.13768765712200512,
+        "mem_min": 291.98828125,
+        "mem_stdev": 0.16510550160475043,
         "raw_vulns": 0,
         "canonical_vulns": 0,
         "exit_code": 0,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:09:29.650345"
+      "timestamp": "2026-12-23T01:16:17.393160"
     },
     {
       "config_name": "pysentry-osv",
@@ -47,18 +47,18 @@
       "cache_type": "cold",
       "command": "pysentry --format json --resolver uv --sources osv --no-maintenance-check <path>",
       "metrics": {
-        "execution_time": 0.6862950325012207,
-        "peak_memory_mb": 127.2109375,
-        "time_min": 0.5964291095733643,
-        "time_stdev": 0.06099995053662046,
-        "mem_min": 118.5546875,
-        "mem_stdev": 3.9315256480021135,
+        "execution_time": 0.6043069362640381,
+        "peak_memory_mb": 62.21484375,
+        "time_min": 0.47252440452575684,
+        "time_stdev": 0.30513348550945674,
+        "mem_min": 48.55078125,
+        "mem_stdev": 6.559515923108032,
         "raw_vulns": 0,
         "canonical_vulns": 0,
         "exit_code": 0,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:09:33.163552"
+      "timestamp": "2026-12-23T01:16:21.245595"
     },
     {
       "config_name": "pysentry-pypi",
@@ -68,18 +68,18 @@
       "cache_type": "cold",
       "command": "pysentry --format json --resolver uv --sources pypi --no-maintenance-check <path>",
       "metrics": {
-        "execution_time": 0.580754280090332,
-        "peak_memory_mb": 126.953125,
-        "time_min": 0.5218687057495117,
-        "time_stdev": 0.09083320375571713,
-        "mem_min": 125.79296875,
-        "mem_stdev": 1.2627583758662275,
+        "execution_time": 0.39456844329833984,
+        "peak_memory_mb": 62.87109375,
+        "time_min": 0.36278486251831055,
+        "time_stdev": 0.01996981511886964,
+        "mem_min": 59.05859375,
+        "mem_stdev": 2.010357928694501,
         "raw_vulns": 0,
         "canonical_vulns": 0,
         "exit_code": 0,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:09:36.320662"
+      "timestamp": "2026-12-23T01:16:23.333206"
     },
     {
       "config_name": "pysentry-all-sources",
@@ -89,18 +89,18 @@
       "cache_type": "cold",
       "command": "pysentry --format json --resolver uv --sources pypa,osv,pypi --no-maintenance-check <path>",
       "metrics": {
-        "execution_time": 2.0960159301757812,
-        "peak_memory_mb": 255.9375,
-        "time_min": 2.0241386890411377,
-        "time_stdev": 0.16646664243195727,
-        "mem_min": 255.39453125,
-        "mem_stdev": 0.34803569531708056,
+        "execution_time": 1.759361743927002,
+        "peak_memory_mb": 293.35546875,
+        "time_min": 1.7317254543304443,
+        "time_stdev": 0.02253449994044489,
+        "mem_min": 293.234375,
+        "mem_stdev": 0.2621469212117153,
         "raw_vulns": 0,
         "canonical_vulns": 0,
         "exit_code": 0,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:09:47.340685"
+      "timestamp": "2026-12-23T01:16:32.317087"
     },
     {
       "config_name": "pysentry-pypi-maintenance",
@@ -110,18 +110,18 @@
       "cache_type": "cold",
       "command": "pysentry --format json --resolver uv --sources pypi <path>",
       "metrics": {
-        "execution_time": 0.933189868927002,
-        "peak_memory_mb": 127.1015625,
-        "time_min": 0.5958163738250732,
-        "time_stdev": 0.20042598510769882,
-        "mem_min": 125.4296875,
-        "mem_stdev": 1.338946606529446,
+        "execution_time": 0.4546773433685303,
+        "peak_memory_mb": 59.6171875,
+        "time_min": 0.4105222225189209,
+        "time_stdev": 0.09378251496413764,
+        "mem_min": 48.05859375,
+        "mem_stdev": 6.018141088057152,
         "raw_vulns": 0,
         "canonical_vulns": 0,
         "exit_code": 0,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:09:52.005455"
+      "timestamp": "2026-12-23T01:16:34.820497"
     },
     {
       "config_name": "pip-audit-pypi",
@@ -131,18 +131,18 @@
       "cache_type": "cold",
       "command": "pip-audit --format json -s pypi --requirement <path>",
       "metrics": {
-        "execution_time": 8.70870852470398,
-        "peak_memory_mb": 139.5390625,
-        "time_min": 7.531944036483765,
-        "time_stdev": 1.816526175659184,
-        "mem_min": 129.82421875,
-        "mem_stdev": 10.847346572933855,
+        "execution_time": 5.8621721267700195,
+        "peak_memory_mb": 142.37890625,
+        "time_min": 5.759476900100708,
+        "time_stdev": 0.10389831325741454,
+        "mem_min": 132.3671875,
+        "mem_stdev": 4.5489372269816535,
         "raw_vulns": 0,
         "canonical_vulns": 0,
         "exit_code": 0,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:10:39.325616"
+      "timestamp": "2026-12-23T01:17:04.335147"
     },
     {
       "config_name": "pip-audit-osv",
@@ -152,18 +152,18 @@
       "cache_type": "cold",
       "command": "pip-audit --format json -s osv --requirement <path>",
       "metrics": {
-        "execution_time": 12.019635438919067,
-        "peak_memory_mb": 135.703125,
-        "time_min": 11.428815841674805,
-        "time_stdev": 0.761825748276477,
-        "mem_min": 125.7890625,
-        "mem_stdev": 5.716093586630058,
+        "execution_time": 8.544575214385986,
+        "peak_memory_mb": 142.37109375,
+        "time_min": 8.304406642913818,
+        "time_stdev": 0.2633853101536257,
+        "mem_min": 140.6328125,
+        "mem_stdev": 0.803504325850307,
         "raw_vulns": 0,
         "canonical_vulns": 0,
         "exit_code": 0,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:11:40.872422"
+      "timestamp": "2026-12-23T01:17:47.454409"
     },
     {
       "config_name": "pysentry-pypa",
@@ -173,18 +173,18 @@
       "cache_type": "hot",
       "command": "pysentry --format json --resolver uv --sources pypa --no-maintenance-check <path>",
       "metrics": {
-        "execution_time": 0.8263163566589355,
-        "peak_memory_mb": 341.62890625,
-        "time_min": 0.7965214252471924,
-        "time_stdev": 0.12913465597680918,
-        "mem_min": 341.4609375,
-        "mem_stdev": 0.48170097325697686,
+        "execution_time": 0.8223721981048584,
+        "peak_memory_mb": 394.125,
+        "time_min": 0.804511308670044,
+        "time_stdev": 0.027184866143894502,
+        "mem_min": 393.90234375,
+        "mem_stdev": 0.1658983961104846,
         "raw_vulns": 0,
         "canonical_vulns": 0,
         "exit_code": 0,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:11:48.216524"
+      "timestamp": "2026-12-23T01:17:53.905827"
     },
     {
       "config_name": "pysentry-osv",
@@ -194,18 +194,18 @@
       "cache_type": "hot",
       "command": "pysentry --format json --resolver uv --sources osv --no-maintenance-check <path>",
       "metrics": {
-        "execution_time": 0.2907066345214844,
-        "peak_memory_mb": 126.8203125,
-        "time_min": 0.23946452140808105,
-        "time_stdev": 0.05047010529665009,
-        "mem_min": 126.52734375,
-        "mem_stdev": 0.9167570127411931,
+        "execution_time": 0.2169358730316162,
+        "peak_memory_mb": 60.82421875,
+        "time_min": 0.21109628677368164,
+        "time_stdev": 0.007142949498666581,
+        "mem_min": 43.140625,
+        "mem_stdev": 10.701907577888349,
         "raw_vulns": 0,
         "canonical_vulns": 0,
         "exit_code": 0,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:11:50.401170"
+      "timestamp": "2026-12-23T01:17:55.737565"
     },
     {
       "config_name": "pysentry-pypi",
@@ -215,18 +215,18 @@
       "cache_type": "hot",
       "command": "pysentry --format json --resolver uv --sources pypi --no-maintenance-check <path>",
       "metrics": {
-        "execution_time": 0.2732808589935303,
-        "peak_memory_mb": 126.92578125,
-        "time_min": 0.2646670341491699,
-        "time_stdev": 0.030124834057409327,
-        "mem_min": 126.28125,
-        "mem_stdev": 1.1687738915923682,
+        "execution_time": 0.24992728233337402,
+        "peak_memory_mb": 60.765625,
+        "time_min": 0.21808862686157227,
+        "time_stdev": 0.020300923539299007,
+        "mem_min": 59.84765625,
+        "mem_stdev": 1.7132845452829686,
         "raw_vulns": 0,
         "canonical_vulns": 0,
         "exit_code": 0,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:11:52.740379"
+      "timestamp": "2026-12-23T01:17:57.415881"
     },
     {
       "config_name": "pysentry-all-sources",
@@ -236,18 +236,18 @@
       "cache_type": "hot",
       "command": "pysentry --format json --resolver uv --sources pypa,osv,pypi --no-maintenance-check <path>",
       "metrics": {
-        "execution_time": 0.9098467826843262,
-        "peak_memory_mb": 341.49609375,
-        "time_min": 0.8056683540344238,
-        "time_stdev": 0.061054069480995524,
-        "mem_min": 341.41796875,
-        "mem_stdev": 0.11723306405871063,
+        "execution_time": 0.8363668918609619,
+        "peak_memory_mb": 394.48828125,
+        "time_min": 0.8137187957763672,
+        "time_stdev": 0.020970286799870102,
+        "mem_min": 394.3203125,
+        "mem_stdev": 0.14152813290064895,
         "raw_vulns": 0,
         "canonical_vulns": 0,
         "exit_code": 0,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:12:00.119297"
+      "timestamp": "2026-12-23T01:18:03.715080"
     },
     {
       "config_name": "pysentry-pypi-maintenance",
@@ -257,18 +257,18 @@
       "cache_type": "hot",
       "command": "pysentry --format json --resolver uv --sources pypi <path>",
       "metrics": {
-        "execution_time": 0.3287687301635742,
-        "peak_memory_mb": 127.0625,
-        "time_min": 0.23957014083862305,
-        "time_stdev": 0.054922416919073486,
-        "mem_min": 124.41796875,
-        "mem_stdev": 1.468426348150089,
+        "execution_time": 0.25284457206726074,
+        "peak_memory_mb": 62.16796875,
+        "time_min": 0.23972511291503906,
+        "time_stdev": 0.042870795040330326,
+        "mem_min": 61.0078125,
+        "mem_stdev": 1.1884742354383544,
         "raw_vulns": 0,
         "canonical_vulns": 0,
         "exit_code": 0,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:12:02.560448"
+      "timestamp": "2026-12-23T01:18:05.649843"
     },
     {
       "config_name": "pip-audit-pypi",
@@ -278,18 +278,18 @@
       "cache_type": "hot",
       "command": "pip-audit --format json -s pypi --requirement <path>",
       "metrics": {
-        "execution_time": 5.163617849349976,
-        "peak_memory_mb": 138.1171875,
-        "time_min": 5.1242356300354,
-        "time_stdev": 0.12467956363041467,
-        "mem_min": 128.5078125,
-        "mem_stdev": 4.679905631915329,
+        "execution_time": 4.87069296836853,
+        "peak_memory_mb": 142.4453125,
+        "time_min": 4.844425916671753,
+        "time_stdev": 0.03718175405529865,
+        "mem_min": 142.3984375,
+        "mem_stdev": 0.2826381757280963,
         "raw_vulns": 0,
         "canonical_vulns": 0,
         "exit_code": 0,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:12:36.561451"
+      "timestamp": "2026-12-23T01:18:36.062865"
     },
     {
       "config_name": "pip-audit-osv",
@@ -299,18 +299,18 @@
       "cache_type": "hot",
       "command": "pip-audit --format json -s osv --requirement <path>",
       "metrics": {
-        "execution_time": 8.338402509689331,
-        "peak_memory_mb": 135.48046875,
-        "time_min": 8.197727680206299,
-        "time_stdev": 0.10857881172789662,
-        "mem_min": 130.24609375,
-        "mem_stdev": 4.161415595772932,
+        "execution_time": 7.715043067932129,
+        "peak_memory_mb": 142.54296875,
+        "time_min": 7.5954039096832275,
+        "time_stdev": 2.2084181762619406,
+        "mem_min": 142.33203125,
+        "mem_stdev": 0.16432735318231792,
         "raw_vulns": 0,
         "canonical_vulns": 0,
         "exit_code": 0,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:13:29.926692"
+      "timestamp": "2026-12-23T01:19:28.416678"
     },
     {
       "config_name": "pysentry-pypa",
@@ -320,18 +320,18 @@
       "cache_type": "cold",
       "command": "pysentry --format json --resolver uv --sources pypa --no-maintenance-check <path>",
       "metrics": {
-        "execution_time": 2.767465829849243,
-        "peak_memory_mb": 254.49609375,
-        "time_min": 2.4521851539611816,
-        "time_stdev": 0.32954582324842074,
-        "mem_min": 253.94921875,
-        "mem_stdev": 0.303591277170835,
+        "execution_time": 2.114464044570923,
+        "peak_memory_mb": 292.1015625,
+        "time_min": 2.0441532135009766,
+        "time_stdev": 0.07311196372449741,
+        "mem_min": 292.0625,
+        "mem_stdev": 0.07513821899090369,
         "raw_vulns": 0,
         "canonical_vulns": 0,
         "exit_code": 0,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:13:44.105014"
+      "timestamp": "2026-12-23T01:19:39.240396"
     },
     {
       "config_name": "pysentry-osv",
@@ -341,18 +341,18 @@
       "cache_type": "cold",
       "command": "pysentry --format json --resolver uv --sources osv --no-maintenance-check <path>",
       "metrics": {
-        "execution_time": 1.4816474914550781,
-        "peak_memory_mb": 194.625,
-        "time_min": 1.1869678497314453,
-        "time_stdev": 0.32997468902031546,
-        "mem_min": 188.59375,
-        "mem_stdev": 3.0761062741021012,
-        "raw_vulns": 0,
-        "canonical_vulns": 0,
-        "exit_code": 0,
+        "execution_time": 1.0859711170196533,
+        "peak_memory_mb": 158.921875,
+        "time_min": 0.9741594791412354,
+        "time_stdev": 0.06043345797313495,
+        "mem_min": 157.38671875,
+        "mem_stdev": 2.1591413048516315,
+        "raw_vulns": 1,
+        "canonical_vulns": 1,
+        "exit_code": 1,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:13:51.951920"
+      "timestamp": "2026-12-23T01:19:44.708715"
     },
     {
       "config_name": "pysentry-pypi",
@@ -362,18 +362,18 @@
       "cache_type": "cold",
       "command": "pysentry --format json --resolver uv --sources pypi --no-maintenance-check <path>",
       "metrics": {
-        "execution_time": 1.290698528289795,
-        "peak_memory_mb": 195.28125,
-        "time_min": 1.2203505039215088,
-        "time_stdev": 0.11585689102951371,
-        "mem_min": 192.77734375,
-        "mem_stdev": 2.3247839386334648,
-        "raw_vulns": 0,
-        "canonical_vulns": 0,
-        "exit_code": 0,
+        "execution_time": 0.7952289581298828,
+        "peak_memory_mb": 154.1484375,
+        "time_min": 0.7632756233215332,
+        "time_stdev": 0.0801230479118304,
+        "mem_min": 147.5859375,
+        "mem_stdev": 6.557075743772548,
+        "raw_vulns": 1,
+        "canonical_vulns": 1,
+        "exit_code": 1,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:13:58.728350"
+      "timestamp": "2026-12-23T01:19:48.977154"
     },
     {
       "config_name": "pysentry-all-sources",
@@ -383,18 +383,18 @@
       "cache_type": "cold",
       "command": "pysentry --format json --resolver uv --sources pypa,osv,pypi --no-maintenance-check <path>",
       "metrics": {
-        "execution_time": 2.851865291595459,
-        "peak_memory_mb": 256.6484375,
-        "time_min": 2.693613052368164,
-        "time_stdev": 0.11877125689798294,
-        "mem_min": 255.95703125,
-        "mem_stdev": 0.4661762021648507,
-        "raw_vulns": 0,
-        "canonical_vulns": 0,
-        "exit_code": 0,
+        "execution_time": 2.1662509441375732,
+        "peak_memory_mb": 294.37109375,
+        "time_min": 2.099855422973633,
+        "time_stdev": 0.05402817364470334,
+        "mem_min": 294.2890625,
+        "mem_stdev": 0.2740228110514935,
+        "raw_vulns": 1,
+        "canonical_vulns": 1,
+        "exit_code": 1,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:14:13.180372"
+      "timestamp": "2026-12-23T01:19:59.876816"
     },
     {
       "config_name": "pysentry-pypi-maintenance",
@@ -404,18 +404,18 @@
       "cache_type": "cold",
       "command": "pysentry --format json --resolver uv --sources pypi <path>",
       "metrics": {
-        "execution_time": 1.9656281471252441,
-        "peak_memory_mb": 197.546875,
-        "time_min": 1.7216501235961914,
-        "time_stdev": 0.1794059994971402,
-        "mem_min": 194.7421875,
-        "mem_stdev": 3.2404993722635753,
-        "raw_vulns": 0,
-        "canonical_vulns": 0,
-        "exit_code": 0,
+        "execution_time": 0.8954813480377197,
+        "peak_memory_mb": 161.30859375,
+        "time_min": 0.8713908195495605,
+        "time_stdev": 0.02293096993775551,
+        "mem_min": 147.421875,
+        "mem_stdev": 7.79228850414536,
+        "raw_vulns": 1,
+        "canonical_vulns": 1,
+        "exit_code": 1,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:14:23.206080"
+      "timestamp": "2026-12-23T01:20:04.477020"
     },
     {
       "config_name": "pip-audit-pypi",
@@ -425,18 +425,18 @@
       "cache_type": "cold",
       "command": "pip-audit --format json -s pypi --requirement <path>",
       "metrics": {
-        "execution_time": 24.879328727722168,
-        "peak_memory_mb": 206.4375,
-        "time_min": 19.681972980499268,
-        "time_stdev": 2.6838135319112486,
-        "mem_min": 206.16796875,
-        "mem_stdev": 0.20848911818688223,
-        "raw_vulns": 0,
-        "canonical_vulns": 0,
-        "exit_code": 0,
+        "execution_time": 12.646217107772827,
+        "peak_memory_mb": 216.94140625,
+        "time_min": 12.572194814682007,
+        "time_stdev": 0.1332929870500678,
+        "mem_min": 216.82421875,
+        "mem_stdev": 0.096413973556093,
+        "raw_vulns": 1,
+        "canonical_vulns": 1,
+        "exit_code": 1,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:16:22.244637"
+      "timestamp": "2026-12-23T01:21:08.147556"
     },
     {
       "config_name": "pip-audit-osv",
@@ -446,18 +446,18 @@
       "cache_type": "cold",
       "command": "pip-audit --format json -s osv --requirement <path>",
       "metrics": {
-        "execution_time": 35.66966533660889,
-        "peak_memory_mb": 206.2890625,
-        "time_min": 32.23731994628906,
-        "time_stdev": 3.1598426273147964,
-        "mem_min": 206.0234375,
-        "mem_stdev": 0.21102067226007443,
-        "raw_vulns": 0,
-        "canonical_vulns": 0,
-        "exit_code": 0,
+        "execution_time": 28.062410831451416,
+        "peak_memory_mb": 216.8984375,
+        "time_min": 27.44832491874695,
+        "time_stdev": 1.5488898178609203,
+        "mem_min": 216.81640625,
+        "mem_stdev": 0.11370475791564859,
+        "raw_vulns": 1,
+        "canonical_vulns": 1,
+        "exit_code": 1,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:19:23.108144"
+      "timestamp": "2026-12-23T01:23:32.045786"
     },
     {
       "config_name": "pysentry-pypa",
@@ -467,18 +467,18 @@
       "cache_type": "hot",
       "command": "pysentry --format json --resolver uv --sources pypa --no-maintenance-check <path>",
       "metrics": {
-        "execution_time": 1.2882862091064453,
-        "peak_memory_mb": 341.6484375,
-        "time_min": 1.1572022438049316,
-        "time_stdev": 0.09295383777953695,
-        "mem_min": 341.56640625,
-        "mem_stdev": 0.09119232445256838,
+        "execution_time": 1.1564176082611084,
+        "peak_memory_mb": 394.328125,
+        "time_min": 1.1050331592559814,
+        "time_stdev": 0.04847795047229564,
+        "mem_min": 393.50390625,
+        "mem_stdev": 0.479080502046792,
         "raw_vulns": 0,
         "canonical_vulns": 0,
         "exit_code": 0,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:19:32.925299"
+      "timestamp": "2026-12-23T01:23:45.986131"
     },
     {
       "config_name": "pysentry-osv",
@@ -488,18 +488,18 @@
       "cache_type": "hot",
       "command": "pysentry --format json --resolver uv --sources osv --no-maintenance-check <path>",
       "metrics": {
-        "execution_time": 0.6908531188964844,
-        "peak_memory_mb": 193.26171875,
-        "time_min": 0.6310975551605225,
-        "time_stdev": 0.09783433645407777,
-        "mem_min": 188.91796875,
-        "mem_stdev": 3.3924133928413984,
-        "raw_vulns": 0,
-        "canonical_vulns": 0,
-        "exit_code": 0,
+        "execution_time": 0.5901312828063965,
+        "peak_memory_mb": 153.3359375,
+        "time_min": 0.5678112506866455,
+        "time_stdev": 0.02763423689740948,
+        "mem_min": 145.125,
+        "mem_stdev": 8.295418488268558,
+        "raw_vulns": 1,
+        "canonical_vulns": 1,
+        "exit_code": 1,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:19:38.036566"
+      "timestamp": "2026-12-23T01:23:50.238131"
     },
     {
       "config_name": "pysentry-pypi",
@@ -509,18 +509,18 @@
       "cache_type": "hot",
       "command": "pysentry --format json --resolver uv --sources pypi --no-maintenance-check <path>",
       "metrics": {
-        "execution_time": 0.669921875,
-        "peak_memory_mb": 194.66796875,
-        "time_min": 0.6296641826629639,
-        "time_stdev": 0.01948585966518593,
-        "mem_min": 187.28125,
-        "mem_stdev": 3.9331101909208925,
-        "raw_vulns": 0,
-        "canonical_vulns": 0,
-        "exit_code": 0,
+        "execution_time": 0.5654809474945068,
+        "peak_memory_mb": 156.53515625,
+        "time_min": 0.5531163215637207,
+        "time_stdev": 0.0380959442914367,
+        "mem_min": 152.94921875,
+        "mem_stdev": 2.091915226285435,
+        "raw_vulns": 1,
+        "canonical_vulns": 1,
+        "exit_code": 1,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:19:42.680884"
+      "timestamp": "2026-12-23T01:23:54.126851"
     },
     {
       "config_name": "pysentry-all-sources",
@@ -530,18 +530,18 @@
       "cache_type": "hot",
       "command": "pysentry --format json --resolver uv --sources pypa,osv,pypi --no-maintenance-check <path>",
       "metrics": {
-        "execution_time": 1.2765324115753174,
-        "peak_memory_mb": 341.5078125,
-        "time_min": 1.2241053581237793,
-        "time_stdev": 0.05695068555504376,
-        "mem_min": 341.4453125,
-        "mem_stdev": 1.8118192249252114,
-        "raw_vulns": 0,
-        "canonical_vulns": 0,
-        "exit_code": 0,
+        "execution_time": 1.1969208717346191,
+        "peak_memory_mb": 394.34765625,
+        "time_min": 1.1419627666473389,
+        "time_stdev": 0.03651933282784096,
+        "mem_min": 394.1953125,
+        "mem_stdev": 0.21067330098067422,
+        "raw_vulns": 1,
+        "canonical_vulns": 1,
+        "exit_code": 1,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:19:52.234887"
+      "timestamp": "2026-12-23T01:24:02.657614"
     },
     {
       "config_name": "pysentry-pypi-maintenance",
@@ -551,18 +551,18 @@
       "cache_type": "hot",
       "command": "pysentry --format json --resolver uv --sources pypi <path>",
       "metrics": {
-        "execution_time": 0.6489236354827881,
-        "peak_memory_mb": 191.55859375,
-        "time_min": 0.627938985824585,
-        "time_stdev": 0.08146814245979953,
-        "mem_min": 189.625,
-        "mem_stdev": 1.299170243945691,
-        "raw_vulns": 0,
-        "canonical_vulns": 0,
-        "exit_code": 0,
+        "execution_time": 0.6217007637023926,
+        "peak_memory_mb": 158.2421875,
+        "time_min": 0.5807971954345703,
+        "time_stdev": 0.02219231620098726,
+        "mem_min": 155.27734375,
+        "mem_stdev": 5.25481564504207,
+        "raw_vulns": 1,
+        "canonical_vulns": 1,
+        "exit_code": 1,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:19:57.268767"
+      "timestamp": "2026-12-23T01:24:06.753082"
     },
     {
       "config_name": "pip-audit-pypi",
@@ -572,18 +572,18 @@
       "cache_type": "hot",
       "command": "pip-audit --format json -s pypi --requirement <path>",
       "metrics": {
-        "execution_time": 8.385482788085938,
-        "peak_memory_mb": 205.05078125,
-        "time_min": 8.220177412033081,
-        "time_stdev": 0.17369065155414556,
-        "mem_min": 204.8828125,
-        "mem_stdev": 0.12360673722852347,
-        "raw_vulns": 0,
-        "canonical_vulns": 0,
-        "exit_code": 0,
+        "execution_time": 8.806240320205688,
+        "peak_memory_mb": 215.4296875,
+        "time_min": 8.50909423828125,
+        "time_stdev": 0.1580686096388472,
+        "mem_min": 215.296875,
+        "mem_stdev": 0.08309393510227597,
+        "raw_vulns": 1,
+        "canonical_vulns": 1,
+        "exit_code": 1,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:20:59.662224"
+      "timestamp": "2026-12-23T01:25:03.212153"
     },
     {
       "config_name": "pip-audit-osv",
@@ -593,18 +593,18 @@
       "cache_type": "hot",
       "command": "pip-audit --format json -s osv --requirement <path>",
       "metrics": {
-        "execution_time": 24.66069507598877,
-        "peak_memory_mb": 205.21484375,
-        "time_min": 23.32578134536743,
-        "time_stdev": 1.0934103945375575,
-        "mem_min": 204.99609375,
-        "mem_stdev": 0.12369928727310842,
-        "raw_vulns": 0,
-        "canonical_vulns": 0,
-        "exit_code": 0,
+        "execution_time": 24.671480655670166,
+        "peak_memory_mb": 215.47265625,
+        "time_min": 24.45055913925171,
+        "time_stdev": 0.5357389944838944,
+        "mem_min": 215.3671875,
+        "mem_stdev": 0.05433760837204514,
+        "raw_vulns": 1,
+        "canonical_vulns": 1,
+        "exit_code": 1,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:23:38.866494"
+      "timestamp": "2026-12-23T01:27:35.395875"
     },
     {
       "config_name": "pysentry-pypa",
@@ -614,18 +614,18 @@
       "cache_type": "cold",
       "command": "pysentry --format json --no-resolver --sources pypa --no-maintenance-check <path>",
       "metrics": {
-        "execution_time": 1.9598300457000732,
-        "peak_memory_mb": 254.97265625,
-        "time_min": 1.7371132373809814,
-        "time_stdev": 0.13777027676084688,
-        "mem_min": 254.80859375,
-        "mem_stdev": 0.09672998218300777,
-        "raw_vulns": 100,
-        "canonical_vulns": 100,
+        "execution_time": 1.5245270729064941,
+        "peak_memory_mb": 292.56640625,
+        "time_min": 1.4935534000396729,
+        "time_stdev": 0.050376451955112186,
+        "mem_min": 292.3046875,
+        "mem_stdev": 0.1541509396890958,
+        "raw_vulns": 142,
+        "canonical_vulns": 142,
         "exit_code": 1,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:23:48.574169"
+      "timestamp": "2026-12-23T01:27:43.248616"
     },
     {
       "config_name": "pysentry-osv",
@@ -635,18 +635,18 @@
       "cache_type": "cold",
       "command": "pysentry --format json --no-resolver --sources osv --no-maintenance-check <path>",
       "metrics": {
-        "execution_time": 2.7827961444854736,
-        "peak_memory_mb": 20.74609375,
-        "time_min": 2.637803316116333,
-        "time_stdev": 0.4444826334506749,
-        "mem_min": 20.609375,
-        "mem_stdev": 0.10656261455272435,
-        "raw_vulns": 103,
-        "canonical_vulns": 103,
+        "execution_time": 5.220212936401367,
+        "peak_memory_mb": 34.33984375,
+        "time_min": 4.197515249252319,
+        "time_stdev": 1.2310447422480266,
+        "mem_min": 34.1328125,
+        "mem_stdev": 0.1360306344030408,
+        "raw_vulns": 234,
+        "canonical_vulns": 234,
         "exit_code": 1,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:24:03.544998"
+      "timestamp": "2026-12-23T01:28:11.075354"
     },
     {
       "config_name": "pysentry-pypi",
@@ -656,18 +656,18 @@
       "cache_type": "cold",
       "command": "pysentry --format json --no-resolver --sources pypi --no-maintenance-check <path>",
       "metrics": {
-        "execution_time": 0.5405435562133789,
-        "peak_memory_mb": 15.484375,
-        "time_min": 0.4643673896789551,
-        "time_stdev": 0.1527965216755697,
-        "mem_min": 15.0546875,
-        "mem_stdev": 0.22476387349421836,
-        "raw_vulns": 104,
-        "canonical_vulns": 103,
+        "execution_time": 0.3098268508911133,
+        "peak_memory_mb": 21.359375,
+        "time_min": 0.2621910572052002,
+        "time_stdev": 0.2169579061655663,
+        "mem_min": 20.98828125,
+        "mem_stdev": 0.17510721464603834,
+        "raw_vulns": 232,
+        "canonical_vulns": 232,
         "exit_code": 1,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:24:06.743819"
+      "timestamp": "2026-12-23T01:28:13.084544"
     },
     {
       "config_name": "pysentry-all-sources",
@@ -677,18 +677,18 @@
       "cache_type": "cold",
       "command": "pysentry --format json --no-resolver --sources pypa,osv,pypi --no-maintenance-check <path>",
       "metrics": {
-        "execution_time": 3.352405071258545,
-        "peak_memory_mb": 263.69921875,
-        "time_min": 3.1777493953704834,
-        "time_stdev": 0.3635828709434156,
-        "mem_min": 263.296875,
-        "mem_stdev": 0.2738974925511025,
-        "raw_vulns": 104,
-        "canonical_vulns": 104,
+        "execution_time": 5.10013747215271,
+        "peak_memory_mb": 315.3359375,
+        "time_min": 4.955275297164917,
+        "time_stdev": 1.0423682286476796,
+        "mem_min": 314.83203125,
+        "mem_stdev": 0.3712068084355488,
+        "raw_vulns": 235,
+        "canonical_vulns": 235,
         "exit_code": 1,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:24:24.177715"
+      "timestamp": "2026-12-23T01:28:42.110132"
     },
     {
       "config_name": "pysentry-pypi-maintenance",
@@ -698,18 +698,18 @@
       "cache_type": "cold",
       "command": "pysentry --format json --no-resolver --sources pypi <path>",
       "metrics": {
-        "execution_time": 0.7759830951690674,
-        "peak_memory_mb": 43.3203125,
-        "time_min": 0.6830952167510986,
-        "time_stdev": 0.2839352544018436,
-        "mem_min": 38.97265625,
-        "mem_stdev": 4.539935271352049,
-        "raw_vulns": 104,
-        "canonical_vulns": 103,
+        "execution_time": 0.3689582347869873,
+        "peak_memory_mb": 49.63671875,
+        "time_min": 0.34634995460510254,
+        "time_stdev": 0.12291236298490338,
+        "mem_min": 49.515625,
+        "mem_stdev": 3.035529005022359,
+        "raw_vulns": 232,
+        "canonical_vulns": 232,
         "exit_code": 1,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:24:28.737070"
+      "timestamp": "2026-12-23T01:28:44.400783"
     },
     {
       "config_name": "pip-audit-pypi",
@@ -719,18 +719,18 @@
       "cache_type": "cold",
       "command": "pip-audit --format json -s pypi --no-deps --disable-pip --requirement <path>",
       "metrics": {
-        "execution_time": 5.063432693481445,
-        "peak_memory_mb": 56.67578125,
-        "time_min": 4.1567299365997314,
-        "time_stdev": 1.0906517746085311,
-        "mem_min": 53.2265625,
-        "mem_stdev": 1.6306275565031225,
-        "raw_vulns": 143,
-        "canonical_vulns": 103,
+        "execution_time": 2.85332989692688,
+        "peak_memory_mb": 55.6328125,
+        "time_min": 2.713381052017212,
+        "time_stdev": 0.4133489367951853,
+        "mem_min": 55.51171875,
+        "mem_stdev": 0.09405062476948917,
+        "raw_vulns": 332,
+        "canonical_vulns": 232,
         "exit_code": 1,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:24:55.670716"
+      "timestamp": "2026-12-23T01:28:59.668483"
     },
     {
       "config_name": "pip-audit-osv",
@@ -740,18 +740,18 @@
       "cache_type": "cold",
       "command": "pip-audit --format json -s osv --no-deps --disable-pip --requirement <path>",
       "metrics": {
-        "execution_time": 27.00623917579651,
-        "peak_memory_mb": 56.89453125,
-        "time_min": 24.159672498703003,
-        "time_stdev": 1.9190404226417284,
-        "mem_min": 55.15625,
-        "mem_stdev": 0.7918586364356054,
-        "raw_vulns": 198,
-        "canonical_vulns": 103,
+        "execution_time": 29.242722272872925,
+        "peak_memory_mb": 54.376953125,
+        "time_min": 26.67404294013977,
+        "time_stdev": 1.3280103256856644,
+        "mem_min": 54.2265625,
+        "mem_stdev": 0.14357350889938678,
+        "raw_vulns": 372,
+        "canonical_vulns": 234,
         "exit_code": 1,
-        "runs": 5
+        "runs": 4
       },
-      "timestamp": "2026-08-20T20:27:08.631516"
+      "timestamp": "2026-12-23T01:31:20.939065"
     },
     {
       "config_name": "pysentry-pypa",
@@ -761,18 +761,18 @@
       "cache_type": "hot",
       "command": "pysentry --format json --no-resolver --sources pypa --no-maintenance-check <path>",
       "metrics": {
-        "execution_time": 0.5830388069152832,
-        "peak_memory_mb": 341.71484375,
-        "time_min": 0.5820949077606201,
-        "time_stdev": 0.0011875125030523285,
-        "mem_min": 341.54296875,
-        "mem_stdev": 0.09396946967216932,
-        "raw_vulns": 100,
-        "canonical_vulns": 100,
+        "execution_time": 0.6168882846832275,
+        "peak_memory_mb": 394.46875,
+        "time_min": 0.6093957424163818,
+        "time_stdev": 0.006291073016974021,
+        "mem_min": 394.15625,
+        "mem_stdev": 0.22058037238973405,
+        "raw_vulns": 142,
+        "canonical_vulns": 142,
         "exit_code": 1,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:27:14.641098"
+      "timestamp": "2026-12-23T01:31:26.102613"
     },
     {
       "config_name": "pysentry-osv",
@@ -782,18 +782,18 @@
       "cache_type": "hot",
       "command": "pysentry --format json --no-resolver --sources osv --no-maintenance-check <path>",
       "metrics": {
-        "execution_time": 0.030150651931762695,
-        "peak_memory_mb": 7.671875,
-        "time_min": 0.02929234504699707,
-        "time_stdev": 0.0015578836037258561,
-        "mem_min": 7.62109375,
-        "mem_stdev": 0.07689460814464659,
-        "raw_vulns": 103,
-        "canonical_vulns": 103,
+        "execution_time": 0.06947851181030273,
+        "peak_memory_mb": 42.25,
+        "time_min": 0.06897759437561035,
+        "time_stdev": 0.0005317292216242937,
+        "mem_min": 42.21484375,
+        "mem_stdev": 0.0675114826749402,
+        "raw_vulns": 234,
+        "canonical_vulns": 234,
         "exit_code": 1,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:27:18.649210"
+      "timestamp": "2026-12-23T01:31:31.346212"
     },
     {
       "config_name": "pysentry-pypi",
@@ -803,18 +803,18 @@
       "cache_type": "hot",
       "command": "pysentry --format json --no-resolver --sources pypi --no-maintenance-check <path>",
       "metrics": {
-        "execution_time": 0.010923385620117188,
-        "peak_memory_mb": 7.7578125,
-        "time_min": 0.01085519790649414,
-        "time_stdev": 0.0004233910338929569,
-        "mem_min": 7.46875,
-        "mem_stdev": 0.1467419610234237,
-        "raw_vulns": 104,
-        "canonical_vulns": 103,
+        "execution_time": 0.020605087280273438,
+        "peak_memory_mb": 7.90625,
+        "time_min": 0.019820213317871094,
+        "time_stdev": 0.0009836298418649217,
+        "mem_min": 7.8828125,
+        "mem_stdev": 0.20292959350936227,
+        "raw_vulns": 232,
+        "canonical_vulns": 232,
         "exit_code": 1,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:27:19.845983"
+      "timestamp": "2026-12-23T01:31:31.958712"
     },
     {
       "config_name": "pysentry-all-sources",
@@ -824,18 +824,18 @@
       "cache_type": "hot",
       "command": "pysentry --format json --no-resolver --sources pypa,osv,pypi --no-maintenance-check <path>",
       "metrics": {
-        "execution_time": 0.6233878135681152,
-        "peak_memory_mb": 353.0546875,
-        "time_min": 0.6212952136993408,
-        "time_stdev": 0.006597367418850599,
-        "mem_min": 353.0,
-        "mem_stdev": 0.08368861439698652,
-        "raw_vulns": 104,
-        "canonical_vulns": 104,
+        "execution_time": 0.6759815216064453,
+        "peak_memory_mb": 419.88671875,
+        "time_min": 0.6733253002166748,
+        "time_stdev": 0.002537188107341815,
+        "mem_min": 419.69921875,
+        "mem_stdev": 0.6859423939176216,
+        "raw_vulns": 235,
+        "canonical_vulns": 235,
         "exit_code": 1,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:27:30.458543"
+      "timestamp": "2026-12-23T01:31:40.629344"
     },
     {
       "config_name": "pysentry-pypi-maintenance",
@@ -845,18 +845,18 @@
       "cache_type": "hot",
       "command": "pysentry --format json --no-resolver --sources pypi <path>",
       "metrics": {
-        "execution_time": 0.02088165283203125,
-        "peak_memory_mb": 7.5234375,
-        "time_min": 0.018217086791992188,
-        "time_stdev": 0.0031085540092195604,
-        "mem_min": 7.40625,
-        "mem_stdev": 0.12130148512268409,
-        "raw_vulns": 104,
-        "canonical_vulns": 103,
+        "execution_time": 0.024436473846435547,
+        "peak_memory_mb": 7.94140625,
+        "time_min": 0.024114370346069336,
+        "time_stdev": 0.0013540496541626006,
+        "mem_min": 7.51953125,
+        "mem_stdev": 0.20773759223251456,
+        "raw_vulns": 232,
+        "canonical_vulns": 232,
         "exit_code": 1,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:27:32.540062"
+      "timestamp": "2026-12-23T01:31:41.351673"
     },
     {
       "config_name": "pip-audit-pypi",
@@ -866,18 +866,18 @@
       "cache_type": "hot",
       "command": "pip-audit --format json -s pypi --no-deps --disable-pip --requirement <path>",
       "metrics": {
-        "execution_time": 0.5070145130157471,
-        "peak_memory_mb": 56.87109375,
-        "time_min": 0.4954719543457031,
-        "time_stdev": 0.00692905833764868,
-        "mem_min": 56.6953125,
-        "mem_stdev": 0.20508742538434982,
-        "raw_vulns": 143,
-        "canonical_vulns": 103,
+        "execution_time": 0.5378212928771973,
+        "peak_memory_mb": 54.5390625,
+        "time_min": 0.5337929725646973,
+        "time_stdev": 0.0022493594344389503,
+        "mem_min": 54.296875,
+        "mem_stdev": 0.1158912685788386,
+        "raw_vulns": 332,
+        "canonical_vulns": 232,
         "exit_code": 1,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:27:43.321195"
+      "timestamp": "2026-12-23T01:31:46.899490"
     },
     {
       "config_name": "pip-audit-osv",
@@ -887,18 +887,18 @@
       "cache_type": "hot",
       "command": "pip-audit --format json -s osv --no-deps --disable-pip --requirement <path>",
       "metrics": {
-        "execution_time": 28.319595098495483,
-        "peak_memory_mb": 56.7734375,
-        "time_min": 25.943039894104004,
-        "time_stdev": 2.1602103014956153,
-        "mem_min": 53.3046875,
-        "mem_stdev": 1.572738428522296,
-        "raw_vulns": 198,
-        "canonical_vulns": 103,
+        "execution_time": 32.39522385597229,
+        "peak_memory_mb": 54.44921875,
+        "time_min": 29.310442447662354,
+        "time_stdev": 2.003074291456108,
+        "mem_min": 54.3046875,
+        "mem_stdev": 0.13227718404157518,
+        "raw_vulns": 372,
+        "canonical_vulns": 234,
         "exit_code": 1,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:30:30.466211"
+      "timestamp": "2026-12-23T01:34:54.279090"
     },
     {
       "config_name": "pysentry-pypa",
@@ -908,18 +908,18 @@
       "cache_type": "cold",
       "command": "pysentry --format json --no-resolver --sources pypa --no-maintenance-check <path>",
       "metrics": {
-        "execution_time": 2.0011894702911377,
-        "peak_memory_mb": 255.109375,
-        "time_min": 1.7491021156311035,
-        "time_stdev": 0.19821098893323652,
-        "mem_min": 254.78515625,
-        "mem_stdev": 0.2398354792955084,
-        "raw_vulns": 23,
-        "canonical_vulns": 23,
+        "execution_time": 1.5367283821105957,
+        "peak_memory_mb": 293.2578125,
+        "time_min": 1.5059385299682617,
+        "time_stdev": 0.22730946731713925,
+        "mem_min": 292.546875,
+        "mem_stdev": 0.44516170692513524,
+        "raw_vulns": 134,
+        "canonical_vulns": 134,
         "exit_code": 1,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:30:40.586286"
+      "timestamp": "2026-12-23T01:35:02.814206"
     },
     {
       "config_name": "pysentry-osv",
@@ -929,18 +929,18 @@
       "cache_type": "cold",
       "command": "pysentry --format json --no-resolver --sources osv --no-maintenance-check <path>",
       "metrics": {
-        "execution_time": 1.8628466129302979,
-        "peak_memory_mb": 20.78515625,
-        "time_min": 1.6172521114349365,
-        "time_stdev": 1.9310205516163534,
-        "mem_min": 20.30078125,
-        "mem_stdev": 0.2543955621680167,
-        "raw_vulns": 30,
-        "canonical_vulns": 30,
+        "execution_time": 4.981809139251709,
+        "peak_memory_mb": 41.484375,
+        "time_min": 4.096453428268433,
+        "time_stdev": 1.5114461819566891,
+        "mem_min": 41.24609375,
+        "mem_stdev": 0.11170099290698472,
+        "raw_vulns": 226,
+        "canonical_vulns": 226,
         "exit_code": 1,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:30:53.851096"
+      "timestamp": "2026-12-23T01:35:31.090496"
     },
     {
       "config_name": "pysentry-pypi",
@@ -950,18 +950,18 @@
       "cache_type": "cold",
       "command": "pysentry --format json --no-resolver --sources pypi --no-maintenance-check <path>",
       "metrics": {
-        "execution_time": 1.2056076526641846,
-        "peak_memory_mb": 14.92578125,
-        "time_min": 0.8467996120452881,
-        "time_stdev": 0.45941078957148573,
-        "mem_min": 14.8203125,
-        "mem_stdev": 0.2206149574998401,
-        "raw_vulns": 29,
-        "canonical_vulns": 29,
+        "execution_time": 0.6847875118255615,
+        "peak_memory_mb": 21.55859375,
+        "time_min": 0.6444363594055176,
+        "time_stdev": 1.0024806295170028,
+        "mem_min": 21.21875,
+        "mem_stdev": 0.19498801170079982,
+        "raw_vulns": 218,
+        "canonical_vulns": 218,
         "exit_code": 1,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:31:00.449738"
+      "timestamp": "2026-12-23T01:35:36.911264"
     },
     {
       "config_name": "pysentry-all-sources",
@@ -971,18 +971,18 @@
       "cache_type": "cold",
       "command": "pysentry --format json --no-resolver --sources pypa,osv,pypi --no-maintenance-check <path>",
       "metrics": {
-        "execution_time": 2.496957778930664,
-        "peak_memory_mb": 263.66015625,
-        "time_min": 2.2732019424438477,
-        "time_stdev": 0.1664300686089084,
-        "mem_min": 263.546875,
-        "mem_stdev": 0.06801812143649662,
-        "raw_vulns": 30,
-        "canonical_vulns": 30,
+        "execution_time": 5.45342230796814,
+        "peak_memory_mb": 321.23046875,
+        "time_min": 4.843504190444946,
+        "time_stdev": 2.9976881222799925,
+        "mem_min": 320.91015625,
+        "mem_stdev": 0.4785323657785921,
+        "raw_vulns": 226,
+        "canonical_vulns": 226,
         "exit_code": 1,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:31:13.046553"
+      "timestamp": "2026-12-23T01:36:12.231721"
     },
     {
       "config_name": "pysentry-pypi-maintenance",
@@ -992,18 +992,18 @@
       "cache_type": "cold",
       "command": "pysentry --format json --no-resolver --sources pypi <path>",
       "metrics": {
-        "execution_time": 2.636186361312866,
-        "peak_memory_mb": 46.015625,
-        "time_min": 1.6262884140014648,
-        "time_stdev": 0.7260710118341275,
-        "mem_min": 41.50390625,
-        "mem_stdev": 3.343823697712952,
-        "raw_vulns": 29,
-        "canonical_vulns": 29,
+        "execution_time": 0.9246127605438232,
+        "peak_memory_mb": 53.76171875,
+        "time_min": 0.8349685668945312,
+        "time_stdev": 0.4301054435388246,
+        "mem_min": 48.125,
+        "mem_stdev": 5.288005485451027,
+        "raw_vulns": 218,
+        "canonical_vulns": 218,
         "exit_code": 1,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:31:26.368144"
+      "timestamp": "2026-12-23T01:36:17.807848"
     },
     {
       "config_name": "pip-audit-pypi",
@@ -1013,18 +1013,18 @@
       "cache_type": "cold",
       "command": "pip-audit --format json -s pypi --no-deps --disable-pip --requirement <path>",
       "metrics": {
-        "execution_time": 18.76556706428528,
-        "peak_memory_mb": 56.96875,
-        "time_min": 13.350903749465942,
-        "time_stdev": 11.79191113166859,
-        "mem_min": 55.2265625,
-        "mem_stdev": 0.809096499804624,
-        "raw_vulns": 30,
-        "canonical_vulns": 29,
+        "execution_time": 9.267610788345337,
+        "peak_memory_mb": 54.82421875,
+        "time_min": 8.916940450668335,
+        "time_stdev": 7.150052881955296,
+        "mem_min": 54.73046875,
+        "mem_stdev": 0.7278896229667354,
+        "raw_vulns": 253,
+        "canonical_vulns": 218,
         "exit_code": 1,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:33:28.480000"
+      "timestamp": "2026-12-23T01:37:20.688569"
     },
     {
       "config_name": "pip-audit-osv",
@@ -1034,18 +1034,18 @@
       "cache_type": "cold",
       "command": "pip-audit --format json -s osv --no-deps --disable-pip --requirement <path>",
       "metrics": {
-        "execution_time": 100.6460874080658,
-        "peak_memory_mb": 57.03515625,
-        "time_min": 80.33366227149963,
-        "time_stdev": 9.938016928716614,
-        "mem_min": 56.73828125,
-        "mem_stdev": 0.17506363937731687,
-        "raw_vulns": 49,
-        "canonical_vulns": 30,
+        "execution_time": 108.44014430046082,
+        "peak_memory_mb": 54.984375,
+        "time_min": 101.90143394470215,
+        "time_stdev": 4.036863768744932,
+        "mem_min": 54.76171875,
+        "mem_stdev": 0.19461594541798855,
+        "raw_vulns": 353,
+        "canonical_vulns": 226,
         "exit_code": 1,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:41:30.965176"
+      "timestamp": "2026-12-23T01:46:18.441877"
     },
     {
       "config_name": "pysentry-pypa",
@@ -1055,18 +1055,18 @@
       "cache_type": "hot",
       "command": "pysentry --format json --no-resolver --sources pypa --no-maintenance-check <path>",
       "metrics": {
-        "execution_time": 0.5690159797668457,
-        "peak_memory_mb": 341.84375,
-        "time_min": 0.5688028335571289,
-        "time_stdev": 0.0022662213468356493,
-        "mem_min": 341.74609375,
-        "mem_stdev": 0.05269819360637516,
-        "raw_vulns": 23,
-        "canonical_vulns": 23,
+        "execution_time": 0.6353509426116943,
+        "peak_memory_mb": 394.6484375,
+        "time_min": 0.6235499382019043,
+        "time_stdev": 0.007297497632916308,
+        "mem_min": 394.6015625,
+        "mem_stdev": 0.10631173528164117,
+        "raw_vulns": 134,
+        "canonical_vulns": 134,
         "exit_code": 1,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:41:36.397272"
+      "timestamp": "2026-12-23T01:46:23.904461"
     },
     {
       "config_name": "pysentry-osv",
@@ -1076,18 +1076,18 @@
       "cache_type": "hot",
       "command": "pysentry --format json --no-resolver --sources osv --no-maintenance-check <path>",
       "metrics": {
-        "execution_time": 0.0425112247467041,
-        "peak_memory_mb": 7.56640625,
-        "time_min": 0.04142403602600098,
-        "time_stdev": 0.0010659747917069614,
-        "mem_min": 7.46875,
-        "mem_stdev": 0.0828180275277898,
-        "raw_vulns": 30,
-        "canonical_vulns": 30,
+        "execution_time": 0.11274099349975586,
+        "peak_memory_mb": 39.82421875,
+        "time_min": 0.10781550407409668,
+        "time_stdev": 0.0030761291589652623,
+        "mem_min": 39.328125,
+        "mem_stdev": 0.7360840734478594,
+        "raw_vulns": 226,
+        "canonical_vulns": 226,
         "exit_code": 1,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:41:38.595487"
+      "timestamp": "2026-12-23T01:46:29.266159"
     },
     {
       "config_name": "pysentry-pypi",
@@ -1097,18 +1097,18 @@
       "cache_type": "hot",
       "command": "pysentry --format json --no-resolver --sources pypi --no-maintenance-check <path>",
       "metrics": {
-        "execution_time": 0.011464357376098633,
-        "peak_memory_mb": 7.671875,
-        "time_min": 0.010769128799438477,
-        "time_stdev": 0.0009305881217317118,
-        "mem_min": 7.609375,
-        "mem_stdev": 0.09684821958466118,
-        "raw_vulns": 29,
-        "canonical_vulns": 29,
+        "execution_time": 0.021480321884155273,
+        "peak_memory_mb": 7.89453125,
+        "time_min": 0.021030187606811523,
+        "time_stdev": 0.0005685175281947254,
+        "mem_min": 7.76953125,
+        "mem_stdev": 0.20469644541521723,
+        "raw_vulns": 218,
+        "canonical_vulns": 218,
         "exit_code": 1,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:41:42.036343"
+      "timestamp": "2026-12-23T01:46:30.499270"
     },
     {
       "config_name": "pysentry-all-sources",
@@ -1118,18 +1118,18 @@
       "cache_type": "hot",
       "command": "pysentry --format json --no-resolver --sources pypa,osv,pypi --no-maintenance-check <path>",
       "metrics": {
-        "execution_time": 0.623812198638916,
-        "peak_memory_mb": 353.13671875,
-        "time_min": 0.6179111003875732,
-        "time_stdev": 0.0032499756263763223,
-        "mem_min": 353.0234375,
-        "mem_stdev": 0.058892467717920005,
-        "raw_vulns": 30,
-        "canonical_vulns": 30,
+        "execution_time": 0.7308762073516846,
+        "peak_memory_mb": 430.0,
+        "time_min": 0.7294132709503174,
+        "time_stdev": 0.004092165167624922,
+        "mem_min": 428.12890625,
+        "mem_stdev": 2.0208908020447476,
+        "raw_vulns": 226,
+        "canonical_vulns": 226,
         "exit_code": 1,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:41:48.098573"
+      "timestamp": "2026-12-23T01:46:40.940930"
     },
     {
       "config_name": "pysentry-pypi-maintenance",
@@ -1139,18 +1139,18 @@
       "cache_type": "hot",
       "command": "pysentry --format json --no-resolver --sources pypi <path>",
       "metrics": {
-        "execution_time": 0.026881694793701172,
-        "peak_memory_mb": 7.77734375,
-        "time_min": 0.020702600479125977,
-        "time_stdev": 0.008885574161888666,
+        "execution_time": 0.028602123260498047,
+        "peak_memory_mb": 7.98828125,
+        "time_min": 0.027887344360351562,
+        "time_stdev": 0.0005726001286350705,
         "mem_min": 7.73046875,
-        "mem_stdev": 0.04501518840902479,
-        "raw_vulns": 29,
-        "canonical_vulns": 29,
+        "mem_stdev": 0.1487199204750115,
+        "raw_vulns": 218,
+        "canonical_vulns": 218,
         "exit_code": 1,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:41:49.664634"
+      "timestamp": "2026-12-23T01:46:42.289346"
     },
     {
       "config_name": "pip-audit-pypi",
@@ -1160,18 +1160,18 @@
       "cache_type": "hot",
       "command": "pip-audit --format json -s pypi --no-deps --disable-pip --requirement <path>",
       "metrics": {
-        "execution_time": 0.8896579742431641,
-        "peak_memory_mb": 57.03125,
-        "time_min": 0.8842666149139404,
-        "time_stdev": 0.005202354444233875,
-        "mem_min": 55.62109375,
-        "mem_stdev": 0.8184968746360993,
-        "raw_vulns": 30,
-        "canonical_vulns": 29,
+        "execution_time": 0.9682102203369141,
+        "peak_memory_mb": 54.43359375,
+        "time_min": 0.9679718017578125,
+        "time_stdev": 0.002835575276423502,
+        "mem_min": 54.35546875,
+        "mem_stdev": 0.06665852814906732,
+        "raw_vulns": 253,
+        "canonical_vulns": 218,
         "exit_code": 1,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:42:05.933083"
+      "timestamp": "2026-12-23T01:46:57.696419"
     },
     {
       "config_name": "pip-audit-osv",
@@ -1181,22 +1181,22 @@
       "cache_type": "hot",
       "command": "pip-audit --format json -s osv --no-deps --disable-pip --requirement <path>",
       "metrics": {
-        "execution_time": 100.33794093132019,
-        "peak_memory_mb": 56.87890625,
-        "time_min": 85.16622567176819,
-        "time_stdev": 10.75600433135367,
-        "mem_min": 53.08203125,
-        "mem_stdev": 1.683681207850218,
-        "raw_vulns": 49,
-        "canonical_vulns": 30,
+        "execution_time": 103.99858236312866,
+        "peak_memory_mb": 55.109375,
+        "time_min": 97.84334087371826,
+        "time_stdev": 7.900879162684615,
+        "mem_min": 54.734375,
+        "mem_stdev": 0.2875275971809054,
+        "raw_vulns": 353,
+        "canonical_vulns": 226,
         "exit_code": 1,
         "runs": 5
       },
-      "timestamp": "2026-08-20T20:51:52.698132"
+      "timestamp": "2026-12-23T01:57:37.478158"
     }
   ],
-  "start_time": "2026-08-20T20:09:19.020355",
-  "end_time": "2026-08-20T20:51:52.698152",
-  "total_duration": 2553.677797,
-  "pysentry_version": "0.5.0"
+  "start_time": "2026-12-23T01:16:07.916710",
+  "end_time": "2026-12-23T01:57:37.478182",
+  "total_duration": 2489.561472,
+  "pysentry_version": "0.5.1"
 }
