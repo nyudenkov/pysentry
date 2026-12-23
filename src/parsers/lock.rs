@@ -179,6 +179,22 @@ impl Lock {
     /// An extra of a third-party package always counts, as in `build_dependency_graph`.
     pub(super) fn closure(&self, seeds: impl IntoIterator<Item = Node>) -> HashSet<PackageName> {
         let roots = self.root_names();
+        self.walk(seeds, |name| !roots.contains(name))
+    }
+
+    /// Like [`Lock::closure`], but an extra of any package counts only when it is requested,
+    /// which is what uv installs.
+    fn closure_of_requested(&self, seeds: impl IntoIterator<Item = Node>) -> HashSet<PackageName> {
+        self.walk(seeds, |_| false)
+    }
+
+    /// Follows `seeds` through the lock. `every_extra` names the packages whose extras count
+    /// without being requested.
+    fn walk(
+        &self,
+        seeds: impl IntoIterator<Item = Node>,
+        every_extra: impl Fn(&PackageName) -> bool,
+    ) -> HashSet<PackageName> {
         let mut packages: HashMap<PackageName, Vec<&Package>> = HashMap::new();
         for package in &self.packages {
             packages
@@ -203,7 +219,7 @@ impl Lock {
                         Some(requested) => {
                             manifest_reader::normalize_group_name(extra) == *requested
                         }
-                        None => !roots.contains(&name),
+                        None => every_extra(&name),
                     };
                     if requested {
                         to_visit.extend(dependencies.iter().flat_map(Dependency::nodes));
@@ -505,41 +521,15 @@ impl ProjectParser for UvLockParser {
         }
 
         if self.groups.is_some() {
-            let seeds = direct_set.clone();
-            // For each package, the edge set contains its main dependencies PLUS the
-            // `optional-dependencies[<extra>]` entries for any extra the project
-            // explicitly requested on that package (e.g. `httpx[http2]` in a group
-            // declaration activates `httpx`'s `http2` extra, pulling `h2` into reach).
-            let edges =
-                crate::parsers::reachability::union_edges(lock.packages.iter().map(|pkg| {
-                    let key = PackageName::new(&pkg.name);
-                    let mut vals: HashSet<PackageName> = pkg
-                        .dependencies
-                        .iter()
-                        .map(|d| PackageName::new(&d.name))
-                        .collect();
-                    if let Some(extras) = requested_extras.get(&key) {
-                        for extra in extras {
-                            // `extra` is normalized (PEP 685); match the lock's
-                            // optional-dependencies keys by normalized form too, so an extra
-                            // requested as `my_extra` still resolves a `my-extra` lock key.
-                            let opt_deps = pkg
-                                .optional_dependencies
-                                .iter()
-                                .find(|(name, _)| {
-                                    manifest_reader::normalize_group_name(name.as_str()) == *extra
-                                })
-                                .map(|(_, deps)| deps);
-                            if let Some(opt_deps) = opt_deps {
-                                for d in opt_deps {
-                                    vals.insert(PackageName::new(&d.name));
-                                }
-                            }
-                        }
-                    }
-                    (key, vals)
-                }));
-            let reachable = crate::parsers::reachability::reachable_closure(&seeds, &edges);
+            // Extras are followed wherever they are requested, not only by the project itself:
+            // `fastapi[standard]` asks for `uvicorn[standard]`, which brings in `uvloop`.
+            let extras = requested_extras.into_iter().flat_map(|(name, extras)| {
+                extras
+                    .into_iter()
+                    .map(move |extra| (name.clone(), Some(extra)))
+            });
+            let seeds = direct_set.into_iter().map(|name| (name, None));
+            let reachable = lock.closure_of_requested(seeds.chain(extras));
             dependencies.retain(|d| reachable.contains(&d.name));
         }
 
@@ -1779,6 +1769,72 @@ dev = ["responses"]
         let names: Vec<String> = production.iter().map(|d| d.name.to_string()).collect();
         assert_eq!(names, ["requests"]);
         assert!(production[0].is_direct);
+    }
+
+    // `fastapi[standard]` in a group asks for `uvicorn[standard]`, which asks for `uvloop`. Only
+    // the extras of the project's own requests used to be followed, so `--group` lost `uvloop`.
+    // `watchfiles` sits behind an extra that nothing in the group requests.
+    #[tokio::test]
+    async fn test_uv_lock_group_follows_extras_requested_by_packages() {
+        let lock_content = r#"
+version = 1
+requires-python = ">=3.11"
+
+[[package]]
+name = "myapp"
+source = { virtual = "." }
+
+[package.dev-dependencies]
+dev = [{ name = "fastapi", extra = ["standard"] }]
+
+[[package]]
+name = "fastapi"
+version = "0.115.0"
+source = { registry = "https://pypi.org/simple" }
+
+[package.optional-dependencies]
+standard = [{ name = "uvicorn", extra = ["standard"] }]
+
+[[package]]
+name = "uvicorn"
+version = "0.32.0"
+source = { registry = "https://pypi.org/simple" }
+
+[package.optional-dependencies]
+standard = [{ name = "uvloop" }]
+reload = [{ name = "watchfiles" }]
+
+[[package]]
+name = "uvloop"
+version = "0.21.0"
+source = { registry = "https://pypi.org/simple" }
+
+[[package]]
+name = "watchfiles"
+version = "0.24.0"
+source = { registry = "https://pypi.org/simple" }
+"#;
+        let pyproject_content = r#"
+[project]
+name = "myapp"
+
+[dependency-groups]
+dev = ["fastapi[standard]"]
+"#;
+        let (temp_dir, project_path) = create_test_lock_file(lock_content).await;
+        tokio::fs::write(temp_dir.path().join("pyproject.toml"), pyproject_content)
+            .await
+            .unwrap();
+
+        let (packages, _) = UvLockParser::new()
+            .with_groups(Some(HashSet::from(["dev".to_string()])))
+            .parse_dependencies(&project_path, true, true, false)
+            .await
+            .unwrap();
+
+        let names: HashSet<String> = packages.iter().map(|d| d.name.to_string()).collect();
+        let expected = ["fastapi", "uvicorn", "uvloop"].map(String::from);
+        assert_eq!(names, HashSet::from(expected));
     }
 
     // Lock: a -> b -> a (cycle). Reachability terminates without looping.
