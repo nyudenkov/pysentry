@@ -77,7 +77,7 @@ The binary will be available at `target/release/pysentry`.
 For GitHub workflows, use the first-party action instead of installing manually — it downloads the prebuilt binary (verified against the release checksums) and runs the audit:
 
 ```yaml
-- uses: nyudenkov/pysentry@v0.5.0
+- uses: nyudenkov/pysentry@v0.5.1
   with:
     fail-on: high
 ```

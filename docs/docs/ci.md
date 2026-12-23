@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: nyudenkov/pysentry@v0.5.0
+      - uses: nyudenkov/pysentry@v0.5.1
         with:
           fail-on: high
 ```

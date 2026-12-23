@@ -4,6 +4,147 @@ sidebar_position: 5
 
 # Changelog
 
+## v0.5.1
+
+This release labels malware, uses GitHub's severity level when an advisory has no CVSS score, and fixes several cases of missed vulnerabilities.
+
+:::warning
+Re-run your audits on this release. Some reports will grow, and a CI job that passed on v0.5.0 may fail.
+:::
+
+### ✨ New Features
+
+#### Malware Label
+
+OSV lists malicious packages under `MAL-` IDs without a severity. PySentry used to show them as `UNKNOWN`. The report now labels them and links to the OSV page:
+
+```text
+FAILING: 1 finding at or above 'medium', 1 malware — exit non-zero
+
+MALWARE: telnyx 4.87.1 — https://osv.dev/vulnerability/MAL-2026-2254
+```
+
+A finding with a `MAL-` ID or alias always exits `1`, whatever `fail_on`, `fail_on_unknown` and `[groups.*]` say. Only `[ignore]` and the `--ignore*` flags change that. A malicious release that has only a PYSEC or GHSA record does not get the label.
+
+JSON findings have a new `malware` field. In SARIF, malware is an `error` with `security-severity` 10.0.
+
+#### Severity Levels From GitHub
+
+When a GHSA record from OSV has no CVSS score, PySentry now uses the level GitHub assigned instead of `UNKNOWN`. A CVSS score from any source still takes priority.
+
+This can change the exit code. With the default settings, an advisory that GitHub rates LOW no longer fails the run. With `--no-fail-on-unknown`, one at or above your `fail_on` now does.
+
+#### `fail_on_unknown` Config Option
+
+`--no-fail-on-unknown` now has a counterpart in the configuration file:
+
+```toml
+# .pysentry.toml
+[defaults]
+fail_on_unknown = false
+```
+
+With `false`, vulnerabilities of unknown severity are reported but do not fail the run. The default is `true`. Older versions do not support this option, so upgrade before you add it.
+
+### ⚠️ Breaking Changes
+
+#### Python 3.9 Is No Longer Supported
+
+Wheels cover Python 3.10 to 3.15, including free-threaded 3.14t and 3.15t. Building from source needs Rust 1.88. Thanks to [@even-even](https://github.com/even-even) for [#179](https://github.com/nyudenkov/pysentry/pull/179).
+
+#### Ignored IDs Stay in the Report
+
+Findings matched by `--ignore`, `--ignore-while-no-fix` or the IDs in `[ignore]` used to disappear from the report. They are now listed as suppressed and counted in `total_vulnerabilities`, the same way as `[ignore].packages` since v0.5.0. They still never affect the exit code. In JSON, a suppressed finding has a `suppressed` field.
+
+#### `--group` Rejects a `pylock.toml` Without Dependency Records
+
+uv and pip export `pylock.toml` without the links between packages, so PySentry cannot tell what a group pulls in. Scan a `uv.lock` or `poetry.lock` instead, or export a `pylock.toml` with only the packages you want and scan it without `--group`.
+
+### 🔧 Improvements
+
+#### Empty Scans No Longer Look Clean
+
+A scan that found no packages used to end with `✓ No vulnerabilities found!`. It now says what happened:
+
+```text
+NOTHING CHECKED: no packages were scanned
+```
+
+The exit code is still `0`, because a project can have no dependencies. JSON and SARIF have not changed.
+
+#### Suppressed Findings Are Listed Last
+
+The terminal and Markdown reports, including the GitHub Actions job summary, put suppressed findings after all active ones. The terminal prints them in gray. The order in JSON and SARIF has not changed.
+
+#### The `FAILING` Line Names Each Reason
+
+It used to count findings with unknown severity as "at or above" the threshold. The reasons are now counted apart:
+
+```text
+FAILING: 7 findings at or above 'critical', 52 with unknown severity — exit non-zero
+```
+
+In JSON, `failing.count` is still the total. The new `failing.unknown_count` and `failing.malware_count` are parts of it.
+
+### 🐛 Bug Fixes
+
+#### Only One Version of a Package Was Scanned
+
+A lock file can pin several versions of one package, for example for different Python versions. PySentry scanned the first and dropped the rest. It now scans all of them in `uv.lock`, `poetry.lock`, `pylock.toml` and `Pipfile.lock`, and reports findings, fix suggestions and SARIF locations for each.
+
+#### `pylock.toml` Parsing Follows PEP 751
+
+PySentry found no packages in `pylock.toml` files exported by uv, pip and PDM. It now reads them.
+
+#### uv Workspaces Lost Production Dependencies
+
+Each member of a uv workspace lists its dependencies in its own `pyproject.toml`, and PySentry read only the root one. `--exclude-extra` could drop a vulnerable production package that a dev group also uses, `--direct-only` skipped what the members declare, and a lenient `[groups.*]` threshold could let a production finding pass. PySentry now takes the dependencies and groups of every member from `uv.lock`.
+
+Without these options the findings are the same, but more of them are labelled `direct`. A `[groups.*]` threshold now also covers groups declared by members, so a finding that only such a group brings in can stop failing the run.
+
+#### `--group` Skipped Packages Behind Nested Extras (uv.lock)
+
+When `fastapi[standard]` asks for `uvicorn[standard]`, PySentry ignored the second extra and skipped the packages behind it. PySentry now follows an extra wherever something in the audited set requests it.
+
+#### Advisories With Several Affected Ranges
+
+An advisory can list more than one affected range. PySentry kept only the last range of a PyPA or OSV record and missed versions from the others. It now keeps every range.
+
+#### Withdrawn Duplicates Hid Live Advisories
+
+The PyPA database sometimes holds a live advisory and a withdrawn duplicate of it. When the duplicate came first, the finding vanished, even if OSV and PyPI both reported it. A withdrawn record now adds only its ID and aliases to the live one.
+
+PySentry also reports advisories that PyPA has withdrawn but OSV or PyPI still serve. One known false positive comes with this: `langchain` up to 0.3.6 is flagged for CVE-2024-7774, which GitHub lists for the npm package. If it affects you, ignore it:
+
+```bash
+pysentry-rs --ignore CVE-2024-7774
+```
+
+#### PyPI and OSV Failures Looked Like Clean Scans
+
+When PyPI or OSV did not answer, PySentry could report an incomplete result as a complete one. The source now fails, and the run exits `2`. When another source succeeded, `--no-fail-on-partial` lets the scan continue on it.
+
+Before failing, PySentry retries dropped connections, and HTTP 500, 502 and 504 from PyPI and for single OSV advisories. The number of attempts follows `[http] max_retries`.
+
+#### Later Releases Flagged Because of Invalid Upper Bounds
+
+The PyPA database has upper bounds that are not valid Python versions, such as `2.10.0-NA`. PySentry ignored them and flagged every later release. It now uses the numeric part of the bound.
+
+If you scan with `--sources pypa` alone, you may lose findings where the PyPA bound is out of date.
+
+Resolves [#180](https://github.com/nyudenkov/pysentry/issues/180).
+
+#### Smaller Fixes
+
+- **Notices broke machine-readable output.** The feedback footer and update notices no longer follow a JSON, SARIF or Markdown report on stdout. GitHub Actions annotations are still printed there, so write the report to a file with `--output`.
+- **Local builds missed exact matches.** `2.6.0+cu124` now counts as `2.6.0` when an advisory names `2.6.0` as an affected version.
+- **Group thresholds loosened `pylock.toml` findings.** Without dependency records, a `[groups.*]` threshold can now only tighten the global `fail_on`, and PySentry prints a warning.
+- **`affected_versions` in JSON.** Entries from PyPI now read `==<installed version>`, and an advisory with several ranges lists each of them.
+
+:::note Known limitation
+Packages installed from Git, a URL or a local file count as scanned, but PySentry does not check them against any database.
+:::
+
 ## v0.5.0 "Policy"
 
 This release is built around one thesis: **PySentry should never silently report less than it should.** It adds a small security-policy layer (per-group thresholds, package-wide ignores, an explicit partial-scan policy), fixes a silent OSV truncation, and ships a quality-of-life pass over the human and CI output.
