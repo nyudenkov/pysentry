@@ -51,6 +51,8 @@ By default a partial scan (one source fetched, another failed) exits `2` because
 
 `--group` scopes the audit to specific dependency groups instead of the entire dependency tree. It is supported for uv (`uv.lock`), Poetry (`poetry.lock`), and PEP 751 (`pylock.toml`) projects. The audit covers your main dependencies (`[project].dependencies` / `[tool.poetry.dependencies]`) plus the selected group(s) and their transitive closure.
 
+In a uv workspace, main dependencies and groups are those of every member package. The group name itself has to be declared in the root `pyproject.toml`.
+
 ```bash
 pysentry-rs --group dev                 # main + the "dev" group
 pysentry-rs --group dev --group docs    # multiple groups (repeatable)

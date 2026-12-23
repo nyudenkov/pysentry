@@ -1,0 +1,14 @@
+[project]
+name = "app"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["api[cli]"]
+
+[dependency-groups]
+dev = ["api", "responses==0.12.1"]
+
+[tool.uv.workspace]
+members = ["packages/*"]
+
+[tool.uv.sources]
+api = { workspace = true }

@@ -17,7 +17,7 @@ use tracing::{debug, warn};
 
 /// lock file structure matching real uv.lock format
 #[derive(Debug, Deserialize)]
-struct Lock {
+pub(super) struct Lock {
     #[serde(rename = "package")]
     packages: Vec<Package>,
     #[serde(default)]
@@ -32,6 +32,19 @@ struct Lock {
     #[serde(default)]
     #[allow(dead_code)] // Used for deserialization
     resolution_markers: Option<Vec<String>>,
+    #[serde(default)]
+    manifest: Manifest,
+}
+
+/// What `[manifest]` records about the workspace itself
+#[derive(Debug, Default, Deserialize)]
+struct Manifest {
+    /// Names of the workspace packages. uv leaves it out when the project is the only one.
+    #[serde(default)]
+    members: Vec<String>,
+    /// Groups of a workspace root that has no `[project]` table, and so no `[[package]]` entry
+    #[serde(default, rename = "dependency-groups")]
+    dependency_groups: HashMap<String, Vec<Dependency>>,
 }
 
 /// Package information from lock file (matching real uv.lock format)
@@ -66,13 +79,13 @@ struct Package {
 
 /// Dependency specification
 #[derive(Debug, Clone, Deserialize)]
-struct Dependency {
+pub(super) struct Dependency {
     name: String, // Used for dependency graph analysis
     #[serde(default)]
     #[allow(dead_code)] // Used for deserialization
     version: Option<String>,
-    #[serde(default)]
-    #[allow(dead_code)] // Used for deserialization
+    /// `extra` in a package's dependencies, `extras` in `[manifest.dependency-groups]`
+    #[serde(default, rename = "extra", alias = "extras")]
     extras: Vec<String>,
     #[serde(default)]
     #[allow(dead_code)] // Used for deserialization
@@ -81,14 +94,150 @@ struct Dependency {
 
 // PyProject.toml support removed - lock parser now only works with lock file structure
 
+/// A package, or one extra of it (normalized name), as a step of a dependency walk
+pub(super) type Node = (PackageName, Option<String>);
+
+impl Dependency {
+    /// The package itself plus every extra requested of it.
+    pub(super) fn nodes(&self) -> impl Iterator<Item = Node> + '_ {
+        let name = PackageName::new(&self.name);
+        let extras = self
+            .extras
+            .iter()
+            .map(|extra| Some(manifest_reader::normalize_group_name(extra)));
+        std::iter::once(None)
+            .chain(extras)
+            .map(move |extra| (name.clone(), extra))
+    }
+}
+
+/// What a workspace declares for itself. The lock answers this for every member at once,
+/// while the root `pyproject.toml` holds only the declarations of the root.
+impl Lock {
+    /// The packages of the workspace: its members, or the one project the lock belongs to.
+    fn roots(&self) -> Vec<&Package> {
+        let members: HashSet<PackageName> = self
+            .manifest
+            .members
+            .iter()
+            .map(|name| PackageName::new(name))
+            .collect();
+        self.packages
+            .iter()
+            .filter(|package| {
+                if members.is_empty() {
+                    package.is_project_at_lock_directory()
+                } else {
+                    members.contains(&PackageName::new(&package.name))
+                }
+            })
+            .collect()
+    }
+
+    /// Production dependencies of every root.
+    fn main_dependencies(&self) -> impl Iterator<Item = &Dependency> {
+        self.roots()
+            .into_iter()
+            .flat_map(|package| &package.dependencies)
+    }
+
+    /// (normalized name, dependencies) of every group and extra the workspace declares. A name
+    /// repeats when several members declare it.
+    pub(super) fn declared_groups(&self) -> impl Iterator<Item = (String, &Vec<Dependency>)> {
+        self.roots()
+            .into_iter()
+            .flat_map(|package| {
+                package
+                    .dev_dependencies
+                    .iter()
+                    .chain(&package.optional_dependencies)
+            })
+            .chain(&self.manifest.dependency_groups)
+            .map(|(name, dependencies)| (manifest_reader::normalize_group_name(name), dependencies))
+    }
+
+    /// Packages that ship to production: what the main dependencies of every root pull in,
+    /// plus what `main_seed` (the main dependencies in the root `pyproject.toml`) pulls in.
+    pub(super) fn production(&self, main_seed: HashSet<PackageName>) -> HashSet<PackageName> {
+        self.closure(
+            main_seed
+                .into_iter()
+                .map(|name| (name, None))
+                .chain(self.main_dependencies().flat_map(Dependency::nodes)),
+        )
+    }
+
+    fn root_names(&self) -> HashSet<PackageName> {
+        self.roots()
+            .iter()
+            .map(|package| PackageName::new(&package.name))
+            .collect()
+    }
+
+    /// Everything `seeds` pull in, seeds included. Groups are never followed: depending on a
+    /// member does not install them. An extra of a member counts only when it is requested.
+    /// An extra of a third-party package always counts, as in `build_dependency_graph`.
+    pub(super) fn closure(&self, seeds: impl IntoIterator<Item = Node>) -> HashSet<PackageName> {
+        let roots = self.root_names();
+        let mut packages: HashMap<PackageName, Vec<&Package>> = HashMap::new();
+        for package in &self.packages {
+            packages
+                .entry(PackageName::new(&package.name))
+                .or_default()
+                .push(package);
+        }
+
+        let mut visited: HashSet<Node> = HashSet::new();
+        let mut to_visit: Vec<Node> = seeds.into_iter().collect();
+        while let Some(node) = to_visit.pop() {
+            if !visited.insert(node.clone()) {
+                continue;
+            }
+            let (name, requested_extra) = node;
+            for package in packages.get(&name).into_iter().flatten() {
+                if requested_extra.is_none() {
+                    to_visit.extend(package.dependencies.iter().flat_map(Dependency::nodes));
+                }
+                for (extra, dependencies) in &package.optional_dependencies {
+                    let requested = match &requested_extra {
+                        Some(requested) => {
+                            manifest_reader::normalize_group_name(extra) == *requested
+                        }
+                        None => !roots.contains(&name),
+                    };
+                    if requested {
+                        to_visit.extend(dependencies.iter().flat_map(Dependency::nodes));
+                    }
+                }
+            }
+        }
+        visited.into_iter().map(|(name, _)| name).collect()
+    }
+}
+
+impl Package {
+    fn is_project_at_lock_directory(&self) -> bool {
+        self.source.as_ref().is_some_and(|source| {
+            ["virtual", "editable"]
+                .iter()
+                .any(|kind| source.get(kind).and_then(|path| path.as_str()) == Some("."))
+        })
+    }
+}
+
+/// The uv.lock of a project. `None` when it is missing or cannot be parsed.
+pub(super) async fn read_lock(project_dir: &Path) -> Option<Lock> {
+    let content = tokio::fs::read_to_string(project_dir.join("uv.lock"))
+        .await
+        .ok()?;
+    UvLockParser::deserialize_lock(&content).ok()
+}
+
 /// Best-effort parent → children edge map from a uv.lock, for transitive-root attribution
 /// (see `parsers::graph`). Edges cover each package's main, optional, and dev dependencies.
 /// A missing or unparseable uv.lock yields an empty map, never an error.
 pub async fn uv_lock_edges(project_dir: &Path) -> HashMap<PackageName, HashSet<PackageName>> {
-    let Ok(content) = tokio::fs::read_to_string(project_dir.join("uv.lock")).await else {
-        return HashMap::new();
-    };
-    let Ok(lock) = UvLockParser::deserialize_lock(&content) else {
+    let Some(lock) = read_lock(project_dir).await else {
         return HashMap::new();
     };
 
@@ -202,7 +351,7 @@ impl ProjectParser for UvLockParser {
         // `[http2]` activation — needed to fold pkg.optional_dependencies[extra] into
         // the reachability edge map below (otherwise extras-only transitives like `h2`
         // are silently dropped).
-        let (direct_set, requested_extras): (
+        let (mut direct_set, mut requested_extras): (
             HashSet<PackageName>,
             HashMap<PackageName, HashSet<String>>,
         ) = match manifest_reader::read_direct_deps_with_extras_from_pyproject(
@@ -219,6 +368,34 @@ impl ProjectParser for UvLockParser {
                 (Self::infer_direct_deps(&lock.packages), HashMap::new())
             }
         };
+        // The members of a workspace declare dependencies in their own pyproject.toml files.
+        let selected_groups: Option<HashSet<String>> = self.groups.as_ref().map(|groups| {
+            groups
+                .iter()
+                .map(|name| manifest_reader::normalize_group_name(name))
+                .collect()
+        });
+        let declared_in_selected_groups = lock
+            .declared_groups()
+            .filter(|(name, _)| {
+                selected_groups
+                    .as_ref()
+                    .is_none_or(|selected| selected.contains(name))
+            })
+            .flat_map(|(_, dependencies)| dependencies);
+        for (name, extra) in lock
+            .main_dependencies()
+            .chain(declared_in_selected_groups)
+            .flat_map(Dependency::nodes)
+        {
+            if let Some(extra) = extra {
+                requested_extras
+                    .entry(name.clone())
+                    .or_default()
+                    .insert(extra);
+            }
+            direct_set.insert(name);
+        }
 
         let mut dependencies = Vec::new();
         let mut seen_packages = HashSet::new();
@@ -411,7 +588,8 @@ impl UvLockParser {
     ///
     /// `main_roots_seed` is the set of packages declared in pyproject's main dependency
     /// sections ([project].dependencies / [tool.poetry.dependencies]). When present, it
-    /// is used to compute the "main-reachable" closure that shared transitives are
+    /// is used, together with the main dependencies the lock records for every workspace
+    /// member, to compute the "main-reachable" closure that shared transitives are
     /// subtracted from. The virtual-root heuristic is only used when pyproject.toml is
     /// absent (seed is None) — that heuristic fails for library projects whose root is
     /// source = { editable = "." } or a registry package.
@@ -442,6 +620,15 @@ impl UvLockParser {
                     optional_packages.insert(dep_name.clone());
                     to_process.push(dep_name);
                 }
+            }
+        }
+        // A group can name a workspace member. The member itself is not optional.
+        let root_names = lock.root_names();
+        for dep in lock.manifest.dependency_groups.values().flatten() {
+            let dep_name = PackageName::new(&dep.name);
+            if !root_names.contains(&dep_name) {
+                optional_packages.insert(dep_name.clone());
+                to_process.push(dep_name);
             }
         }
 
@@ -484,11 +671,8 @@ impl UvLockParser {
                 .flat_map(|p| p.dependencies.iter().map(|d| PackageName::new(&d.name)))
                 .collect(),
         };
-        if !main_roots.is_empty() {
-            let main_reachable =
-                crate::parsers::reachability::reachable_closure(&main_roots, &dep_graph);
-            optional_packages.retain(|p| !main_reachable.contains(p));
-        }
+        let main_reachable = lock.production(main_roots);
+        optional_packages.retain(|p| !main_reachable.contains(p));
 
         debug!(
             "Identified {} optional packages (including transitive, excluding main-reachable)",
@@ -1246,7 +1430,9 @@ requires-python = ">=3.11"
 [[package]]
 name = "root"
 source = { virtual = "." }
-dependencies = [{ name = "django" }]
+
+[package.dev-dependencies]
+dev = [{ name = "django" }]
 
 [[package]]
 name = "django"
@@ -1261,8 +1447,8 @@ source = { registry = "https://pypi.org/simple" }
 "#;
         // pyproject declares group `ci = []` legitimately empty and NO main deps.
         // Without the bug_007 fix, `Some(empty)` falls through to infer_direct_deps,
-        // seeds from graph roots (including the virtual project root), and the
-        // reachability closure covers the entire main tree. With the fix, the empty
+        // seeds from graph roots (including django, which only the dev group needs), and the
+        // reachability closure covers the entire dev tree. With the fix, the empty
         // set is trusted and reachability yields nothing.
         let pyproject_content = r#"
 [project]
@@ -1270,7 +1456,7 @@ name = "myapp"
 
 [dependency-groups]
 ci = []
-dev = ["pytest"]
+dev = ["django"]
 "#;
 
         let (temp_dir, project_path) = create_test_lock_file(lock_content).await;
@@ -1543,6 +1729,56 @@ dev = ["pytest>=8", "requests>=2.31"]
             !names.contains("pytest"),
             "pytest is dev-only; must be filtered under --exclude-extra"
         );
+    }
+
+    // With `dynamic = ["dependencies"]` pyproject.toml names no main dependency, only the lock
+    // does. A production package that a group also needs must survive --exclude-extra.
+    #[tokio::test]
+    async fn test_uv_lock_main_dependencies_missing_from_pyproject() {
+        let lock_content = r#"
+version = 1
+requires-python = ">=3.11"
+
+[[package]]
+name = "myapp"
+source = { editable = "." }
+dependencies = [{ name = "requests" }]
+
+[package.dev-dependencies]
+dev = [{ name = "responses" }]
+
+[[package]]
+name = "requests"
+version = "2.31.0"
+source = { registry = "https://pypi.org/simple" }
+
+[[package]]
+name = "responses"
+version = "0.25.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [{ name = "requests" }]
+"#;
+        let pyproject_content = r#"
+[project]
+name = "myapp"
+dynamic = ["dependencies"]
+
+[dependency-groups]
+dev = ["responses"]
+"#;
+        let (temp_dir, project_path) = create_test_lock_file(lock_content).await;
+        tokio::fs::write(temp_dir.path().join("pyproject.toml"), pyproject_content)
+            .await
+            .unwrap();
+
+        let (production, _) = UvLockParser::new()
+            .parse_dependencies(&project_path, false, false, false)
+            .await
+            .unwrap();
+
+        let names: Vec<String> = production.iter().map(|d| d.name.to_string()).collect();
+        assert_eq!(names, ["requests"]);
+        assert!(production[0].is_direct);
     }
 
     // Lock: a -> b -> a (cycle). Reachability terminates without looping.

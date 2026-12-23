@@ -1,0 +1,43 @@
+{
+  "all": [
+    "anyio==4.13.0",
+    "certifi==2026.2.25",
+    "charset-normalizer==3.4.7",
+    "h11==0.16.0",
+    "httpcore==1.0.9",
+    "httpx==0.28.1",
+    "idna==3.11",
+    "iniconfig==2.3.0",
+    "pluggy==1.6.0",
+    "pytest==9.0.3",
+    "requests==2.32.3",
+    "urllib3==2.3.0"
+  ],
+  "production": [
+    "certifi==2026.2.25",
+    "charset-normalizer==3.4.7",
+    "idna==3.11",
+    "requests==2.32.3",
+    "urllib3==2.3.0"
+  ],
+  "direct": [
+    "httpx==0.28.1",
+    "pytest==9.0.3",
+    "requests==2.32.3"
+  ],
+  "groups": {
+    "dev": [
+      "iniconfig==2.3.0",
+      "pluggy==1.6.0",
+      "pytest==9.0.3"
+    ],
+    "prod": [
+      "anyio==4.13.0",
+      "certifi==2026.2.25",
+      "h11==0.16.0",
+      "httpcore==1.0.9",
+      "httpx==0.28.1",
+      "idna==3.11"
+    ]
+  }
+}

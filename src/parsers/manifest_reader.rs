@@ -5,6 +5,9 @@ use crate::{AuditError, Result};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
+/// Declared dependency names, and the extras requested of those that ask for any
+type DependenciesWithExtras = (HashSet<PackageName>, HashMap<PackageName, HashSet<String>>);
+
 /// Read all directly-declared dependency names from a pyproject.toml.
 /// Covers PEP 621 ([project].dependencies, [project.optional-dependencies]),
 /// PEP 735 ([dependency-groups] with include-group recursion),
@@ -184,16 +187,18 @@ pub async fn read_group_only_deps_from_pyproject(
         Err(e) => return Err(e.into()),
     };
     let doc: toml::Value = toml::from_str(&content)?;
-    read_group_only_deps_from_value(&doc, group)
+    read_group_only_deps_from_value(&doc, group).map(|(names, _)| names)
 }
 
 /// Value-level core of [`read_group_only_deps_from_pyproject`], operating on an
 /// already-parsed document so a caller iterating many groups (e.g.
-/// `graph::build_group_attribution`) parses `pyproject.toml` once instead of per group.
+/// `graph::build_group_attribution`) parses `pyproject.toml` once instead of per group. Also
+/// returns the extras requested of each dependency, like
+/// [`read_direct_deps_with_extras_from_pyproject`].
 pub(crate) fn read_group_only_deps_from_value(
     doc: &toml::Value,
     group: &str,
-) -> Result<HashSet<PackageName>> {
+) -> Result<DependenciesWithExtras> {
     let filter: HashSet<String> = std::iter::once(group.to_string()).collect();
 
     let mut names: HashSet<PackageName> = HashSet::new();
@@ -262,7 +267,7 @@ pub(crate) fn read_group_only_deps_from_value(
         }
     }
 
-    Ok(names)
+    Ok((names, extras_map))
 }
 
 fn record_pep508(

@@ -73,7 +73,7 @@ fn transitive_roots(
 /// `read_group_only_deps_from_value`) — a package reachable from both main and a group
 /// still carries that group, so it never loses its group attribution. Whether the global
 /// threshold also floors such a shared package is decided separately, from
-/// `build_main_reachable`.
+/// `build_main_reachable`. A uv.lock adds the groups that its workspace members declare.
 ///
 /// Only group-aware locks (uv.lock, poetry.lock, pylock.toml) carry group structure;
 /// any other parser (or a project with no declared groups) yields an empty map, the
@@ -86,36 +86,65 @@ pub async fn build_group_attribution(
         Some(edges) => edges,
         None => return HashMap::new(),
     };
-
-    let pyproject_path = project_dir.join("pyproject.toml");
-    let Some(doc) = read_pyproject_doc(&pyproject_path).await else {
-        return HashMap::new();
-    };
-    let Ok(group_names) = manifest_reader::list_group_names_from_value(&doc) else {
-        return HashMap::new();
+    let uv_lock = match parser_name {
+        "uv.lock" => lock::read_lock(project_dir).await,
+        _ => None,
     };
 
     let mut attribution: HashMap<PackageName, HashSet<String>> = HashMap::new();
+    let mut attribute = |group: String, packages: HashSet<PackageName>| {
+        for package in packages {
+            attribution
+                .entry(package)
+                .or_default()
+                .insert(group.clone());
+        }
+    };
+
+    if let Some(lock) = &uv_lock {
+        for (group, dependencies) in lock.declared_groups() {
+            let seed = dependencies.iter().flat_map(lock::Dependency::nodes);
+            attribute(group, lock.closure(seed));
+        }
+    }
+
+    let pyproject_path = project_dir.join("pyproject.toml");
+    let Some(doc) = read_pyproject_doc(&pyproject_path).await else {
+        return attribution;
+    };
+    let Ok(group_names) = manifest_reader::list_group_names_from_value(&doc) else {
+        return attribution;
+    };
+
     for group in &group_names {
-        let Ok(seed) = manifest_reader::read_group_only_deps_from_value(&doc, group) else {
+        let Ok((seed, extras)) = manifest_reader::read_group_only_deps_from_value(&doc, group)
+        else {
             continue;
         };
         if seed.is_empty() {
             continue;
         }
-        let normalized = manifest_reader::normalize_group_name(group);
-        for reached in reachable_closure(&seed, &edges) {
-            attribution
-                .entry(reached)
-                .or_default()
-                .insert(normalized.clone());
-        }
+        // `build_main_reachable` walks a uv.lock the same way. The two sets decide together
+        // whether a threshold may loosen, so they have to agree on what a member pulls in.
+        let packages = match &uv_lock {
+            Some(lock) => {
+                let requested = extras.into_iter().flat_map(|(name, extras)| {
+                    extras
+                        .into_iter()
+                        .map(move |extra| (name.clone(), Some(extra)))
+                });
+                lock.closure(seed.into_iter().map(|name| (name, None)).chain(requested))
+            }
+            None => reachable_closure(&seed, &edges),
+        };
+        attribute(manifest_reader::normalize_group_name(group), packages);
     }
     attribution
 }
 
 /// Packages reachable from the project's **main** (unconditional) dependencies only —
-/// `[project].dependencies` / `[tool.poetry.dependencies]`, excluding every group.
+/// `[project].dependencies` / `[tool.poetry.dependencies]`, excluding every group. For a
+/// uv.lock these include the main dependencies of every workspace member.
 ///
 /// The policy engine uses this to decide whether a per-group threshold may *loosen* a
 /// finding: a package that ships to production (main-reachable) keeps the global `fail_on`
@@ -123,11 +152,6 @@ pub async fn build_group_attribution(
 /// global if the group is more permissive). Same dispatch/empty-map contract as
 /// [`build_group_attribution`] — non-group-aware locks yield an empty set.
 pub async fn build_main_reachable(project_dir: &Path, parser_name: &str) -> HashSet<PackageName> {
-    let edges = match group_aware_edges(project_dir, parser_name).await {
-        Some(edges) => edges,
-        None => return HashSet::new(),
-    };
-
     let pyproject_path = project_dir.join("pyproject.toml");
     // Empty group filter → main dependencies only (no group passes the filter).
     let main_seed =
@@ -137,6 +161,17 @@ pub async fn build_main_reachable(project_dir: &Path, parser_name: &str) -> Hash
             .flatten()
             .unwrap_or_default();
 
+    if parser_name == "uv.lock" {
+        return match lock::read_lock(project_dir).await {
+            Some(lock) => lock.production(main_seed),
+            None => HashSet::new(),
+        };
+    }
+
+    let edges = match group_aware_edges(project_dir, parser_name).await {
+        Some(edges) => edges,
+        None => return HashSet::new(),
+    };
     if main_seed.is_empty() {
         return HashSet::new();
     }

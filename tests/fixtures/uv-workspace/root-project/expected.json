@@ -1,0 +1,45 @@
+{
+  "all": [
+    "certifi==2026.11.20",
+    "chardet==3.0.4",
+    "click==8.1.7",
+    "colorama==0.4.6",
+    "idna==2.10",
+    "iniconfig==2.0.0",
+    "markupsafe==3.0.2",
+    "requests==2.25.0",
+    "responses==0.12.1",
+    "six==1.17.0",
+    "urllib3==1.26.20"
+  ],
+  "production": [
+    "certifi==2026.11.20",
+    "chardet==3.0.4",
+    "click==8.1.7",
+    "colorama==0.4.6",
+    "idna==2.10",
+    "requests==2.25.0",
+    "urllib3==1.26.20"
+  ],
+  "direct": [
+    "click==8.1.7",
+    "iniconfig==2.0.0",
+    "markupsafe==3.0.2",
+    "requests==2.25.0",
+    "responses==0.12.1"
+  ],
+  "groups": {
+    "dev": [
+      "certifi==2026.11.20",
+      "chardet==3.0.4",
+      "idna==2.10",
+      "requests==2.25.0",
+      "responses==0.12.1",
+      "six==1.17.0",
+      "urllib3==1.26.20"
+    ],
+    "test": [
+      "iniconfig==2.0.0"
+    ]
+  }
+}

@@ -1,0 +1,5 @@
+[tool.uv.workspace]
+members = ["packages/*"]
+
+[dependency-groups]
+dev = ["responses==0.12.1"]
