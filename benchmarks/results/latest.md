@@ -1,8 +1,8 @@
 # PySentry vs pip-audit Benchmark Report
 
-**Generated:** 2026-08-20 20:09:19  
-**Duration:** 42m 33.68s  
-**Tools:** pip-audit 2.10.1, pysentry 0.5.0  
+**Generated:** 2026-12-23 01:16:07  
+**Duration:** 41m 29.56s  
+**Tools:** pip-audit 2.10.1, pysentry 0.5.1  
 **Runs per config:** 5 (reported value is the **median**; ± is stdev)
 
 ## Methodology
@@ -43,10 +43,10 @@ Most pysentry configs run with PEP 792 maintenance checks **off** (pip-audit has
 
 ## Test Environment
 
-- **Platform:** Linux-6.17.0-1022-azure-x86_64-with-glibc2.39
-- **Python:** 3.11.16
+- **Platform:** Linux-7.0.0-1021-aws-x86_64-with-glibc2.43
+- **Python:** 3.11.18
 - **CPU Cores:** 4
-- **Total Memory:** 15.61 GB
+- **Total Memory:** 15.33 GB
 
 ## Performance
 
@@ -54,97 +54,97 @@ Most pysentry configs run with PEP 792 maintenance checks **off** (pip-audit has
 
 | Config | Median Time | Min | Stdev | Rel | Peak Mem | Distinct | Reported |
 |--------|-------------|-----|-------|-----|----------|----------|----------|
-| 🥇 pysentry-pypi | 0.581s | 0.522s | ±0.091s | 1.00x | 126.95 MB | 0 | 0 |
-| 🥈 pysentry-osv | 0.686s | 0.596s | ±0.061s | 1.18x | 127.21 MB | 0 | 0 |
-| pysentry-pypi-maintenance | 0.933s | 0.596s | ±0.200s | 1.61x | 127.10 MB | 0 | 0 |
-| pysentry-pypa | 2.017s | 1.963s | ±0.138s | 3.47x | 254.42 MB | 0 | 0 |
-| pysentry-all-sources | 2.096s | 2.024s | ±0.166s | 3.61x | 255.94 MB | 0 | 0 |
-| pip-audit-pypi | 8.709s | 7.532s | ±1.817s | 15.00x | 139.54 MB | 0 | 0 |
-| pip-audit-osv | 12.020s | 11.429s | ±0.762s | 20.70x | 135.70 MB | 0 | 0 |
+| 🥇 pysentry-pypi | 0.395s | 0.363s | ±0.020s | 1.00x | 62.87 MB | 0 | 0 |
+| 🥈 pysentry-pypi-maintenance | 0.455s | 0.411s | ±0.094s | 1.15x | 59.62 MB | 0 | 0 |
+| pysentry-osv | 0.604s | 0.473s | ±0.305s | 1.53x | 62.21 MB | 0 | 0 |
+| pysentry-all-sources | 1.759s | 1.732s | ±0.023s | 4.46x | 293.36 MB | 0 | 0 |
+| pysentry-pypa | 1.808s | 1.741s | ±0.138s | 4.58x | 292.10 MB | 0 | 0 |
+| pip-audit-pypi | 5.862s | 5.759s | ±0.104s | 14.86x | 142.38 MB | 0 | 0 |
+| pip-audit-osv | 8.545s | 8.304s | ±0.263s | 21.66x | 142.37 MB | 0 | 0 |
 
 ### small_requirements — hot cache
 
 | Config | Median Time | Min | Stdev | Rel | Peak Mem | Distinct | Reported |
 |--------|-------------|-----|-------|-----|----------|----------|----------|
-| 🥇 pysentry-pypi | 0.273s | 0.265s | ±0.030s | 1.00x | 126.93 MB | 0 | 0 |
-| 🥈 pysentry-osv | 0.291s | 0.239s | ±0.050s | 1.06x | 126.82 MB | 0 | 0 |
-| pysentry-pypi-maintenance | 0.329s | 0.240s | ±0.055s | 1.20x | 127.06 MB | 0 | 0 |
-| pysentry-pypa | 0.826s | 0.797s | ±0.129s | 3.02x | 341.63 MB | 0 | 0 |
-| pysentry-all-sources | 0.910s | 0.806s | ±0.061s | 3.33x | 341.50 MB | 0 | 0 |
-| pip-audit-pypi | 5.164s | 5.124s | ±0.125s | 18.89x | 138.12 MB | 0 | 0 |
-| pip-audit-osv | 8.338s | 8.198s | ±0.109s | 30.51x | 135.48 MB | 0 | 0 |
+| 🥇 pysentry-osv | 0.217s | 0.211s | ±0.007s | 1.00x | 60.82 MB | 0 | 0 |
+| 🥈 pysentry-pypi | 0.250s | 0.218s | ±0.020s | 1.15x | 60.77 MB | 0 | 0 |
+| pysentry-pypi-maintenance | 0.253s | 0.240s | ±0.043s | 1.17x | 62.17 MB | 0 | 0 |
+| pysentry-pypa | 0.822s | 0.805s | ±0.027s | 3.79x | 394.12 MB | 0 | 0 |
+| pysentry-all-sources | 0.836s | 0.814s | ±0.021s | 3.86x | 394.49 MB | 0 | 0 |
+| pip-audit-pypi | 4.871s | 4.844s | ±0.037s | 22.45x | 142.45 MB | 0 | 0 |
+| pip-audit-osv | 7.715s | 7.595s | ±2.208s | 35.56x | 142.54 MB | 0 | 0 |
 
 ### large_requirements — cold cache
 
 | Config | Median Time | Min | Stdev | Rel | Peak Mem | Distinct | Reported |
 |--------|-------------|-----|-------|-----|----------|----------|----------|
-| 🥇 pysentry-pypi | 1.291s | 1.220s | ±0.116s | 1.00x | 195.28 MB | 0 | 0 |
-| 🥈 pysentry-osv | 1.482s | 1.187s | ±0.330s | 1.15x | 194.62 MB | 0 | 0 |
-| pysentry-pypi-maintenance | 1.966s | 1.722s | ±0.179s | 1.52x | 197.55 MB | 0 | 0 |
-| pysentry-pypa | 2.767s | 2.452s | ±0.330s | 2.14x | 254.50 MB | 0 | 0 |
-| pysentry-all-sources | 2.852s | 2.694s | ±0.119s | 2.21x | 256.65 MB | 0 | 0 |
-| pip-audit-pypi | 24.879s | 19.682s | ±2.684s | 19.28x | 206.44 MB | 0 | 0 |
-| pip-audit-osv | 35.670s | 32.237s | ±3.160s | 27.64x | 206.29 MB | 0 | 0 |
+| 🥇 pysentry-pypi | 0.795s | 0.763s | ±0.080s | 1.00x | 154.15 MB | 1 | 1 |
+| 🥈 pysentry-pypi-maintenance | 0.895s | 0.871s | ±0.023s | 1.13x | 161.31 MB | 1 | 1 |
+| pysentry-osv | 1.086s | 0.974s | ±0.060s | 1.37x | 158.92 MB | 1 | 1 |
+| pysentry-pypa | 2.114s | 2.044s | ±0.073s | 2.66x | 292.10 MB | 0 | 0 |
+| pysentry-all-sources | 2.166s | 2.100s | ±0.054s | 2.72x | 294.37 MB | 1 | 1 |
+| pip-audit-pypi | 12.646s | 12.572s | ±0.133s | 15.90x | 216.94 MB | 1 | 1 |
+| pip-audit-osv | 28.062s | 27.448s | ±1.549s | 35.29x | 216.90 MB | 1 | 1 |
 
 ### large_requirements — hot cache
 
 | Config | Median Time | Min | Stdev | Rel | Peak Mem | Distinct | Reported |
 |--------|-------------|-----|-------|-----|----------|----------|----------|
-| 🥇 pysentry-pypi-maintenance | 0.649s | 0.628s | ±0.081s | 1.00x | 191.56 MB | 0 | 0 |
-| 🥈 pysentry-pypi | 0.670s | 0.630s | ±0.019s | 1.03x | 194.67 MB | 0 | 0 |
-| pysentry-osv | 0.691s | 0.631s | ±0.098s | 1.06x | 193.26 MB | 0 | 0 |
-| pysentry-all-sources | 1.277s | 1.224s | ±0.057s | 1.97x | 341.51 MB | 0 | 0 |
-| pysentry-pypa | 1.288s | 1.157s | ±0.093s | 1.99x | 341.65 MB | 0 | 0 |
-| pip-audit-pypi | 8.385s | 8.220s | ±0.174s | 12.92x | 205.05 MB | 0 | 0 |
-| pip-audit-osv | 24.661s | 23.326s | ±1.093s | 38.00x | 205.21 MB | 0 | 0 |
+| 🥇 pysentry-pypi | 0.565s | 0.553s | ±0.038s | 1.00x | 156.54 MB | 1 | 1 |
+| 🥈 pysentry-osv | 0.590s | 0.568s | ±0.028s | 1.04x | 153.34 MB | 1 | 1 |
+| pysentry-pypi-maintenance | 0.622s | 0.581s | ±0.022s | 1.10x | 158.24 MB | 1 | 1 |
+| pysentry-pypa | 1.156s | 1.105s | ±0.048s | 2.05x | 394.33 MB | 0 | 0 |
+| pysentry-all-sources | 1.197s | 1.142s | ±0.037s | 2.12x | 394.35 MB | 1 | 1 |
+| pip-audit-pypi | 8.806s | 8.509s | ±0.158s | 15.57x | 215.43 MB | 1 | 1 |
+| pip-audit-osv | 24.671s | 24.451s | ±0.536s | 43.63x | 215.47 MB | 1 | 1 |
 
 ### pinned_requirements — cold cache
 
 | Config | Median Time | Min | Stdev | Rel | Peak Mem | Distinct | Reported |
 |--------|-------------|-----|-------|-----|----------|----------|----------|
-| 🥇 pysentry-pypi | 0.541s | 0.464s | ±0.153s | 1.00x | 15.48 MB | 103 | 104 ⚠️ |
-| 🥈 pysentry-pypi-maintenance | 0.776s | 0.683s | ±0.284s | 1.44x | 43.32 MB | 103 | 104 ⚠️ |
-| pysentry-pypa | 1.960s | 1.737s | ±0.138s | 3.63x | 254.97 MB | 100 | 100 |
-| pysentry-osv | 2.783s | 2.638s | ±0.444s | 5.15x | 20.75 MB | 103 | 103 |
-| pysentry-all-sources | 3.352s | 3.178s | ±0.364s | 6.20x | 263.70 MB | 104 | 104 |
-| pip-audit-pypi | 5.063s | 4.157s | ±1.091s | 9.37x | 56.68 MB | 103 | 143 ⚠️ |
-| pip-audit-osv | 27.006s | 24.160s | ±1.919s | 49.96x | 56.89 MB | 103 | 198 ⚠️ |
+| 🥇 pysentry-pypi | 0.310s | 0.262s | ±0.217s | 1.00x | 21.36 MB | 232 | 232 |
+| 🥈 pysentry-pypi-maintenance | 0.369s | 0.346s | ±0.123s | 1.19x | 49.64 MB | 232 | 232 |
+| pysentry-pypa | 1.525s | 1.494s | ±0.050s | 4.92x | 292.57 MB | 142 | 142 |
+| pip-audit-pypi | 2.853s | 2.713s | ±0.413s | 9.21x | 55.63 MB | 232 | 332 ⚠️ |
+| pysentry-all-sources | 5.100s | 4.955s | ±1.042s | 16.46x | 315.34 MB | 235 | 235 |
+| pysentry-osv | 5.220s | 4.198s | ±1.231s | 16.85x | 34.34 MB | 234 | 234 |
+| pip-audit-osv | 29.243s | 26.674s | ±1.328s | 94.38x | 54.38 MB | 234 | 372 ⚠️ |
 
 ### pinned_requirements — hot cache
 
 | Config | Median Time | Min | Stdev | Rel | Peak Mem | Distinct | Reported |
 |--------|-------------|-----|-------|-----|----------|----------|----------|
-| 🥇 pysentry-pypi | 0.011s | 0.011s | ±0.000s | 1.00x | 7.76 MB | 103 | 104 ⚠️ |
-| 🥈 pysentry-pypi-maintenance | 0.021s | 0.018s | ±0.003s | 1.91x | 7.52 MB | 103 | 104 ⚠️ |
-| pysentry-osv | 0.030s | 0.029s | ±0.002s | 2.76x | 7.67 MB | 103 | 103 |
-| pip-audit-pypi | 0.507s | 0.495s | ±0.007s | 46.42x | 56.87 MB | 103 | 143 ⚠️ |
-| pysentry-pypa | 0.583s | 0.582s | ±0.001s | 53.38x | 341.71 MB | 100 | 100 |
-| pysentry-all-sources | 0.623s | 0.621s | ±0.007s | 57.07x | 353.05 MB | 104 | 104 |
-| pip-audit-osv | 28.320s | 25.943s | ±2.160s | 2592.57x | 56.77 MB | 103 | 198 ⚠️ |
+| 🥇 pysentry-pypi | 0.021s | 0.020s | ±0.001s | 1.00x | 7.91 MB | 232 | 232 |
+| 🥈 pysentry-pypi-maintenance | 0.024s | 0.024s | ±0.001s | 1.19x | 7.94 MB | 232 | 232 |
+| pysentry-osv | 0.069s | 0.069s | ±0.001s | 3.37x | 42.25 MB | 234 | 234 |
+| pip-audit-pypi | 0.538s | 0.534s | ±0.002s | 26.10x | 54.54 MB | 232 | 332 ⚠️ |
+| pysentry-pypa | 0.617s | 0.609s | ±0.006s | 29.94x | 394.47 MB | 142 | 142 |
+| pysentry-all-sources | 0.676s | 0.673s | ±0.003s | 32.81x | 419.89 MB | 235 | 235 |
+| pip-audit-osv | 32.395s | 29.310s | ±2.003s | 1572.20x | 54.45 MB | 234 | 372 ⚠️ |
 
 ### pinned_large_requirements — cold cache
 
 | Config | Median Time | Min | Stdev | Rel | Peak Mem | Distinct | Reported |
 |--------|-------------|-----|-------|-----|----------|----------|----------|
-| 🥇 pysentry-pypi | 1.206s | 0.847s | ±0.459s | 1.00x | 14.93 MB | 29 | 29 |
-| 🥈 pysentry-osv | 1.863s | 1.617s | ±1.931s | 1.55x | 20.79 MB | 30 | 30 |
-| pysentry-pypa | 2.001s | 1.749s | ±0.198s | 1.66x | 255.11 MB | 23 | 23 |
-| pysentry-all-sources | 2.497s | 2.273s | ±0.166s | 2.07x | 263.66 MB | 30 | 30 |
-| pysentry-pypi-maintenance | 2.636s | 1.626s | ±0.726s | 2.19x | 46.02 MB | 29 | 29 |
-| pip-audit-pypi | 18.766s | 13.351s | ±11.792s | 15.57x | 56.97 MB | 29 | 30 ⚠️ |
-| pip-audit-osv | 1m 40.65s | 1m 20.33s | ±9.938s | 83.48x | 57.04 MB | 30 | 49 ⚠️ |
+| 🥇 pysentry-pypi | 0.685s | 0.644s | ±1.002s | 1.00x | 21.56 MB | 218 | 218 |
+| 🥈 pysentry-pypi-maintenance | 0.925s | 0.835s | ±0.430s | 1.35x | 53.76 MB | 218 | 218 |
+| pysentry-pypa | 1.537s | 1.506s | ±0.227s | 2.24x | 293.26 MB | 134 | 134 |
+| pysentry-osv | 4.982s | 4.096s | ±1.511s | 7.27x | 41.48 MB | 226 | 226 |
+| pysentry-all-sources | 5.453s | 4.844s | ±2.998s | 7.96x | 321.23 MB | 226 | 226 |
+| pip-audit-pypi | 9.268s | 8.917s | ±7.150s | 13.53x | 54.82 MB | 218 | 253 ⚠️ |
+| pip-audit-osv | 1m 48.44s | 1m 41.90s | ±4.037s | 158.36x | 54.98 MB | 226 | 353 ⚠️ |
 
 ### pinned_large_requirements — hot cache
 
 | Config | Median Time | Min | Stdev | Rel | Peak Mem | Distinct | Reported |
 |--------|-------------|-----|-------|-----|----------|----------|----------|
-| 🥇 pysentry-pypi | 0.011s | 0.011s | ±0.001s | 1.00x | 7.67 MB | 29 | 29 |
-| 🥈 pysentry-pypi-maintenance | 0.027s | 0.021s | ±0.009s | 2.34x | 7.78 MB | 29 | 29 |
-| pysentry-osv | 0.043s | 0.041s | ±0.001s | 3.71x | 7.57 MB | 30 | 30 |
-| pysentry-pypa | 0.569s | 0.569s | ±0.002s | 49.63x | 341.84 MB | 23 | 23 |
-| pysentry-all-sources | 0.624s | 0.618s | ±0.003s | 54.41x | 353.14 MB | 30 | 30 |
-| pip-audit-pypi | 0.890s | 0.884s | ±0.005s | 77.60x | 57.03 MB | 29 | 30 ⚠️ |
-| pip-audit-osv | 1m 40.34s | 1m 25.17s | ±10.756s | 8752.16x | 56.88 MB | 30 | 49 ⚠️ |
+| 🥇 pysentry-pypi | 0.021s | 0.021s | ±0.001s | 1.00x | 7.89 MB | 218 | 218 |
+| 🥈 pysentry-pypi-maintenance | 0.029s | 0.028s | ±0.001s | 1.33x | 7.99 MB | 218 | 218 |
+| pysentry-osv | 0.113s | 0.108s | ±0.003s | 5.25x | 39.82 MB | 226 | 226 |
+| pysentry-pypa | 0.635s | 0.624s | ±0.007s | 29.58x | 394.65 MB | 134 | 134 |
+| pysentry-all-sources | 0.731s | 0.729s | ±0.004s | 34.03x | 430.00 MB | 226 | 226 |
+| pip-audit-pypi | 0.968s | 0.968s | ±0.003s | 45.07x | 54.43 MB | 218 | 253 ⚠️ |
+| pip-audit-osv | 1m 44.00s | 1m 37.84s | ±7.901s | 4841.57x | 55.11 MB | 226 | 353 ⚠️ |
 
 ## Choosing a pysentry configuration
 
@@ -154,78 +154,78 @@ Concrete cost of each pysentry option. `vs best` is relative to the fastest pyse
 
 | Config | Median Time | Peak Mem | Distinct | Reported | vs best |
 |--------|-------------|----------|----------|----------|---------|
-| pysentry-pypi | 0.581s | 126.95 MB | 0 | 0 | 1.00x |
-| pysentry-osv | 0.686s | 127.21 MB | 0 | 0 | 1.18x |
-| pysentry-pypi-maintenance | 0.933s | 127.10 MB | 0 | 0 | 1.61x |
-| pysentry-pypa | 2.017s | 254.42 MB | 0 | 0 | 3.47x |
-| pysentry-all-sources | 2.096s | 255.94 MB | 0 | 0 | 3.61x |
+| pysentry-pypi | 0.395s | 62.87 MB | 0 | 0 | 1.00x |
+| pysentry-pypi-maintenance | 0.455s | 59.62 MB | 0 | 0 | 1.15x |
+| pysentry-osv | 0.604s | 62.21 MB | 0 | 0 | 1.53x |
+| pysentry-all-sources | 1.759s | 293.36 MB | 0 | 0 | 4.46x |
+| pysentry-pypa | 1.808s | 292.10 MB | 0 | 0 | 4.58x |
 
 ### small_requirements — hot cache
 
 | Config | Median Time | Peak Mem | Distinct | Reported | vs best |
 |--------|-------------|----------|----------|----------|---------|
-| pysentry-pypi | 0.273s | 126.93 MB | 0 | 0 | 1.00x |
-| pysentry-osv | 0.291s | 126.82 MB | 0 | 0 | 1.06x |
-| pysentry-pypi-maintenance | 0.329s | 127.06 MB | 0 | 0 | 1.20x |
-| pysentry-pypa | 0.826s | 341.63 MB | 0 | 0 | 3.02x |
-| pysentry-all-sources | 0.910s | 341.50 MB | 0 | 0 | 3.33x |
+| pysentry-osv | 0.217s | 60.82 MB | 0 | 0 | 1.00x |
+| pysentry-pypi | 0.250s | 60.77 MB | 0 | 0 | 1.15x |
+| pysentry-pypi-maintenance | 0.253s | 62.17 MB | 0 | 0 | 1.17x |
+| pysentry-pypa | 0.822s | 394.12 MB | 0 | 0 | 3.79x |
+| pysentry-all-sources | 0.836s | 394.49 MB | 0 | 0 | 3.86x |
 
 ### large_requirements — cold cache
 
 | Config | Median Time | Peak Mem | Distinct | Reported | vs best |
 |--------|-------------|----------|----------|----------|---------|
-| pysentry-pypi | 1.291s | 195.28 MB | 0 | 0 | 1.00x |
-| pysentry-osv | 1.482s | 194.62 MB | 0 | 0 | 1.15x |
-| pysentry-pypi-maintenance | 1.966s | 197.55 MB | 0 | 0 | 1.52x |
-| pysentry-pypa | 2.767s | 254.50 MB | 0 | 0 | 2.14x |
-| pysentry-all-sources | 2.852s | 256.65 MB | 0 | 0 | 2.21x |
+| pysentry-pypi | 0.795s | 154.15 MB | 1 | 1 | 1.00x |
+| pysentry-pypi-maintenance | 0.895s | 161.31 MB | 1 | 1 | 1.13x |
+| pysentry-osv | 1.086s | 158.92 MB | 1 | 1 | 1.37x |
+| pysentry-pypa | 2.114s | 292.10 MB | 0 | 0 | 2.66x |
+| pysentry-all-sources | 2.166s | 294.37 MB | 1 | 1 | 2.72x |
 
 ### large_requirements — hot cache
 
 | Config | Median Time | Peak Mem | Distinct | Reported | vs best |
 |--------|-------------|----------|----------|----------|---------|
-| pysentry-pypi-maintenance | 0.649s | 191.56 MB | 0 | 0 | 1.00x |
-| pysentry-pypi | 0.670s | 194.67 MB | 0 | 0 | 1.03x |
-| pysentry-osv | 0.691s | 193.26 MB | 0 | 0 | 1.06x |
-| pysentry-all-sources | 1.277s | 341.51 MB | 0 | 0 | 1.97x |
-| pysentry-pypa | 1.288s | 341.65 MB | 0 | 0 | 1.99x |
+| pysentry-pypi | 0.565s | 156.54 MB | 1 | 1 | 1.00x |
+| pysentry-osv | 0.590s | 153.34 MB | 1 | 1 | 1.04x |
+| pysentry-pypi-maintenance | 0.622s | 158.24 MB | 1 | 1 | 1.10x |
+| pysentry-pypa | 1.156s | 394.33 MB | 0 | 0 | 2.05x |
+| pysentry-all-sources | 1.197s | 394.35 MB | 1 | 1 | 2.12x |
 
 ### pinned_requirements — cold cache
 
 | Config | Median Time | Peak Mem | Distinct | Reported | vs best |
 |--------|-------------|----------|----------|----------|---------|
-| pysentry-pypi | 0.541s | 15.48 MB | 103 | 104 ⚠️ | 1.00x |
-| pysentry-pypi-maintenance | 0.776s | 43.32 MB | 103 | 104 ⚠️ | 1.44x |
-| pysentry-pypa | 1.960s | 254.97 MB | 100 | 100 | 3.63x |
-| pysentry-osv | 2.783s | 20.75 MB | 103 | 103 | 5.15x |
-| pysentry-all-sources | 3.352s | 263.70 MB | 104 | 104 | 6.20x |
+| pysentry-pypi | 0.310s | 21.36 MB | 232 | 232 | 1.00x |
+| pysentry-pypi-maintenance | 0.369s | 49.64 MB | 232 | 232 | 1.19x |
+| pysentry-pypa | 1.525s | 292.57 MB | 142 | 142 | 4.92x |
+| pysentry-all-sources | 5.100s | 315.34 MB | 235 | 235 | 16.46x |
+| pysentry-osv | 5.220s | 34.34 MB | 234 | 234 | 16.85x |
 
 ### pinned_requirements — hot cache
 
 | Config | Median Time | Peak Mem | Distinct | Reported | vs best |
 |--------|-------------|----------|----------|----------|---------|
-| pysentry-pypi | 0.011s | 7.76 MB | 103 | 104 ⚠️ | 1.00x |
-| pysentry-pypi-maintenance | 0.021s | 7.52 MB | 103 | 104 ⚠️ | 1.91x |
-| pysentry-osv | 0.030s | 7.67 MB | 103 | 103 | 2.76x |
-| pysentry-pypa | 0.583s | 341.71 MB | 100 | 100 | 53.38x |
-| pysentry-all-sources | 0.623s | 353.05 MB | 104 | 104 | 57.07x |
+| pysentry-pypi | 0.021s | 7.91 MB | 232 | 232 | 1.00x |
+| pysentry-pypi-maintenance | 0.024s | 7.94 MB | 232 | 232 | 1.19x |
+| pysentry-osv | 0.069s | 42.25 MB | 234 | 234 | 3.37x |
+| pysentry-pypa | 0.617s | 394.47 MB | 142 | 142 | 29.94x |
+| pysentry-all-sources | 0.676s | 419.89 MB | 235 | 235 | 32.81x |
 
 ### pinned_large_requirements — cold cache
 
 | Config | Median Time | Peak Mem | Distinct | Reported | vs best |
 |--------|-------------|----------|----------|----------|---------|
-| pysentry-pypi | 1.206s | 14.93 MB | 29 | 29 | 1.00x |
-| pysentry-osv | 1.863s | 20.79 MB | 30 | 30 | 1.55x |
-| pysentry-pypa | 2.001s | 255.11 MB | 23 | 23 | 1.66x |
-| pysentry-all-sources | 2.497s | 263.66 MB | 30 | 30 | 2.07x |
-| pysentry-pypi-maintenance | 2.636s | 46.02 MB | 29 | 29 | 2.19x |
+| pysentry-pypi | 0.685s | 21.56 MB | 218 | 218 | 1.00x |
+| pysentry-pypi-maintenance | 0.925s | 53.76 MB | 218 | 218 | 1.35x |
+| pysentry-pypa | 1.537s | 293.26 MB | 134 | 134 | 2.24x |
+| pysentry-osv | 4.982s | 41.48 MB | 226 | 226 | 7.27x |
+| pysentry-all-sources | 5.453s | 321.23 MB | 226 | 226 | 7.96x |
 
 ### pinned_large_requirements — hot cache
 
 | Config | Median Time | Peak Mem | Distinct | Reported | vs best |
 |--------|-------------|----------|----------|----------|---------|
-| pysentry-pypi | 0.011s | 7.67 MB | 29 | 29 | 1.00x |
-| pysentry-pypi-maintenance | 0.027s | 7.78 MB | 29 | 29 | 2.34x |
-| pysentry-osv | 0.043s | 7.57 MB | 30 | 30 | 3.71x |
-| pysentry-pypa | 0.569s | 341.84 MB | 23 | 23 | 49.63x |
-| pysentry-all-sources | 0.624s | 353.14 MB | 30 | 30 | 54.41x |
+| pysentry-pypi | 0.021s | 7.89 MB | 218 | 218 | 1.00x |
+| pysentry-pypi-maintenance | 0.029s | 7.99 MB | 218 | 218 | 1.33x |
+| pysentry-osv | 0.113s | 39.82 MB | 226 | 226 | 5.25x |
+| pysentry-pypa | 0.635s | 394.65 MB | 134 | 134 | 29.58x |
+| pysentry-all-sources | 0.731s | 430.00 MB | 226 | 226 | 34.03x |
