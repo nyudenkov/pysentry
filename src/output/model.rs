@@ -431,6 +431,33 @@ pub(crate) mod test_helpers {
         )
     }
 
+    /// A report with no findings over `total_packages` scanned packages.
+    pub fn create_test_report_without_findings(total_packages: usize) -> AuditReport {
+        AuditReport::new(
+            DependencyStats {
+                total_packages,
+                direct_packages: total_packages,
+                transitive_packages: 0,
+                by_source: HashMap::new(),
+            },
+            DatabaseStats {
+                total_vulnerabilities: 0,
+                total_packages: 0,
+                severity_counts: HashMap::new(),
+                packages_with_most_vulns: vec![],
+            },
+            vec![],
+            FixAnalysis {
+                total_matches: 0,
+                fixable: 0,
+                unfixable: 0,
+                fix_suggestions: vec![],
+            },
+            vec![],
+            Vec::new(),
+        )
+    }
+
     /// Extended fixture with transitive deps, CVSS version data, and a maintenance issue.
     ///
     /// Used to test branches that `create_test_report` cannot reach:

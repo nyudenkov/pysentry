@@ -421,6 +421,13 @@ pub(crate) fn generate_human_report(
                 writeln!(output)?;
             }
         }
+    } else if summary.total_packages_scanned == 0 {
+        // Not a clean result: a lock the parser reads as empty ends up here too.
+        writeln!(
+            output,
+            "{}: no packages were scanned",
+            "NOTHING CHECKED".style(styles.header)
+        )?;
     } else {
         writeln!(
             output,
@@ -653,7 +660,9 @@ pub(crate) fn generate_human_report(
 mod tests {
     use super::*;
     use crate::maintenance::{MaintenanceIssue, MaintenanceIssueType};
-    use crate::output::model::test_helpers::{create_test_report, create_test_report_with_extras};
+    use crate::output::model::test_helpers::{
+        create_test_report, create_test_report_with_extras, create_test_report_without_findings,
+    };
     use crate::parsers::DependencyStats;
     use crate::types::{PackageName, Version};
     use crate::vulnerability::matcher::{DatabaseStats, FixAnalysis, FixSuggestion};
@@ -806,6 +815,46 @@ mod tests {
         )
         .unwrap();
         assert!(output.contains("No vulnerabilities found"));
+    }
+
+    // A lock the parser reads as empty must not look like a clean project: this screen hid
+    // unreadable pylock.toml files from v0.3.7 to v0.5.0.
+    #[test]
+    fn test_scan_of_zero_packages_is_not_reported_as_clean() {
+        let report = create_test_report_without_findings(0);
+        for (detail_level, display_mode) in [
+            (DetailLevel::Compact, DisplayMode::Table),
+            (DetailLevel::Compact, DisplayMode::Text),
+            (DetailLevel::Detailed, DisplayMode::Table),
+        ] {
+            let output = generate_human_report(
+                &report,
+                detail_level,
+                display_mode,
+                &OutputStyles::colorized(),
+            )
+            .unwrap();
+            assert!(!output.contains("No vulnerabilities found"), "{output}");
+            assert!(!output.contains('✓'), "{output}");
+            assert!(!output.contains("\x1b[32"), "green: {output}");
+            assert!(output.contains("NOTHING CHECKED"), "{output}");
+        }
+    }
+
+    #[test]
+    fn test_scan_with_packages_and_no_findings_keeps_the_clean_line() {
+        let output = generate_human_report(
+            &create_test_report_without_findings(1),
+            DetailLevel::Compact,
+            DisplayMode::Table,
+            &OutputStyles::default(),
+        )
+        .unwrap();
+        assert_eq!(
+            output,
+            "SUMMARY: 1 package scanned • 0 vulnerable • 0 vulnerabilities found\n\n\
+             ✓ No vulnerabilities found!\n"
+        );
     }
 
     #[test]

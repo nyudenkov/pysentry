@@ -217,6 +217,12 @@ pub(crate) fn generate_markdown_report(
 
             writeln!(output)?;
         }
+    } else if summary.total_packages_scanned == 0 {
+        writeln!(
+            output,
+            "## ⚠️ Nothing was checked: no packages were scanned"
+        )?;
+        writeln!(output)?;
     } else {
         writeln!(output, "## ✅ No vulnerabilities found!")?;
         writeln!(output)?;
@@ -429,7 +435,10 @@ pub(crate) fn generate_markdown_summary(
         writeln!(output)?;
     }
 
-    if report.matches.is_empty() {
+    if report.matches.is_empty() && summary.total_packages_scanned == 0 {
+        writeln!(output, "⚠️ Nothing was checked: no packages were scanned.")?;
+        writeln!(output)?;
+    } else if report.matches.is_empty() {
         writeln!(output, "✅ No vulnerabilities found.")?;
         writeln!(output)?;
     } else {
@@ -495,6 +504,7 @@ mod tests {
     use super::*;
     use crate::output::model::test_helpers::{
         create_test_report, create_test_report_with_extras, create_test_report_with_multiple_fixes,
+        create_test_report_without_findings,
     };
     use crate::output::model::FailSummary;
 
@@ -517,6 +527,30 @@ mod tests {
         assert!(output.contains("~~~"));
         assert!(output.contains("A test vulnerability for unit testing"));
         assert!(output.contains("*Scan completed at"));
+    }
+
+    #[test]
+    fn test_markdown_scan_of_zero_packages_is_not_reported_as_clean() {
+        let report = create_test_report_without_findings(0);
+        for output in [
+            generate_markdown_report(&report).unwrap(),
+            generate_markdown_summary(&report).unwrap(),
+        ] {
+            assert!(!output.contains("No vulnerabilities found"), "{output}");
+            assert!(!output.contains('✅'), "{output}");
+            assert!(output.contains("⚠️ Nothing was checked"), "{output}");
+        }
+    }
+
+    #[test]
+    fn test_markdown_scan_with_packages_and_no_findings_keeps_the_clean_line() {
+        let report = create_test_report_without_findings(1);
+        assert!(generate_markdown_report(&report)
+            .unwrap()
+            .contains("\n## ✅ No vulnerabilities found!\n\n"));
+        assert!(generate_markdown_summary(&report)
+            .unwrap()
+            .contains("\n✅ No vulnerabilities found.\n\n"));
     }
 
     #[test]
