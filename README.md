@@ -11,7 +11,7 @@
 [![crates.io](https://img.shields.io/crates/v/pysentry)](https://crates.io/crates/pysentry)
 [![Downloads](https://static.pepy.tech/badge/pysentry-rs/week)](https://pepy.tech/projects/pysentry-rs)
 
-[**Documentation**](https://docs.pysentry.com) · [**Benchmarks**](benchmarks/results/) · [Help test & improve](https://github.com/nyudenkov/pysentry/issues/12) · [Usage survey](https://tally.so/r/mYNPNv)
+[**Documentation**](https://docs.pysentry.com) · [**Benchmarks**](benchmarks/results/) · [Help test & improve](https://github.com/nyudenkov/pysentry/issues/12) · [Usage survey](https://survey.pysentry.com)
 
 </div>
 
@@ -137,7 +137,7 @@ Full documentation lives at [https://docs.pysentry.com](https://docs.pysentry.co
 
 ## Feedback
 
-Bug reports and feature requests are welcome on the [issue tracker](https://github.com/nyudenkov/pysentry/issues); a couple of minutes on the [usage survey](https://tally.so/r/mYNPNv) helps shape the roadmap. For anything else, reach out at nikita@pysentry.com.
+Bug reports and feature requests are welcome on the [issue tracker](https://github.com/nyudenkov/pysentry/issues); a couple of minutes on the [usage survey](https://survey.pysentry.com) helps shape the roadmap. For anything else, reach out at nikita@pysentry.com.
 
 If PySentry saves you time, consider [sponsoring on GitHub](https://github.com/sponsors/nyudenkov) or [buying me a coffee](https://buymeacoffee.com/nyudenkov).
 
